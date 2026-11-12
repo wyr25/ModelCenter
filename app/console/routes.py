@@ -6,6 +6,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from ..billing import summarize_month
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import ApiKey, Model, Project, UsageLog, User, utcnow
@@ -178,6 +179,52 @@ def usage_page(
             "total": total,
         },
     )
+
+
+@router.get("/console/api/billing/summary")
+def billing_summary(
+    request: Request,
+    month: str | None = None,
+    project_id: int | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = utcnow()
+    if month:
+        try:
+            year_str, month_str = month.split("-", 1)
+            year, month_num = int(year_str), int(month_str)
+            if not 1 <= month_num <= 12:
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise HTTPException(
+                status_code=400, detail="month must be YYYY-MM"
+            )
+    else:
+        year, month_num = now.year, now.month
+
+    projects = _user_projects(db, user)
+    project = None
+    if project_id is not None:
+        project = next((p for p in projects if p.id == project_id), None)
+        if project is None:
+            raise HTTPException(status_code=404, detail="project not found")
+    elif projects:
+        project = projects[0]
+
+    if project is None:
+        return {
+            "month": f"{year:04d}-{month_num:02d}",
+            "requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cost_micros": 0,
+            "price_micros": 0,
+            "gross_margin_micros": 0,
+            "by_model": [],
+        }
+
+    return summarize_month(db, project.id, year, month_num)
 
 
 @router.get("/console/models", response_class=HTMLResponse)
