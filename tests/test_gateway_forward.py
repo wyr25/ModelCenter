@@ -67,4 +67,4 @@ def test_upstream_error_returns_502(
         json={"model": "mc-fast", "messages": []},
     )
     assert r.status_code == 502
-    assert r.json()["error"]["code"] == "upstream_error"
+    assert r.json()["error"]["code"] == "upstream_unavailable"

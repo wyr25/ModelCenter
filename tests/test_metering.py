@@ -85,4 +85,4 @@ def test_upstream_error_records_zero_price(
     assert log.status == "error"
     assert log.price_micros == 0
     assert log.cost_micros == 0
-    assert log.error_code == "upstream_error"
+    assert log.error_code == "upstream_unavailable"
