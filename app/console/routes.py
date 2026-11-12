@@ -26,6 +26,11 @@ def catalog(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "index.html", {"models": models})
 
 
+@router.get("/docs/how-to", response_class=HTMLResponse)
+def how_to(request: Request):
+    return templates.TemplateResponse(request, "docs.html", {})
+
+
 @router.get("/register", response_class=HTMLResponse)
 def register_form(request: Request):
     return templates.TemplateResponse(request, "register.html", {})
