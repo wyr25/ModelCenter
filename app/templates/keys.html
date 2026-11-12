@@ -1,18 +1,32 @@
 {% extends "base.html" %}
 {% block title %}API Key · ModelCenter{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>API Key</h1>
-  <p class="muted">用 Key 调用 ModelCenter 的模型接口。数据库只保存哈希，明文只显示这一次。</p>
+<div class="page-head">
+  <div>
+    <h1>API Key</h1>
+    <p class="muted">数据库只保存哈希，明文只显示一次。</p>
+  </div>
+</div>
 
+<div class="panel">
   {% if new_key %}
   <div class="key-box">
-    <div class="muted">新 Key（只显示这一次，请立即复制保存）</div>
-    <code>{{ new_key }}</code>
+    <div>
+      <strong>新 Key 只显示这一次</strong>
+      <p class="muted" style="margin: 4px 0 0; font-size: 13px;">复制后保存到安全的地方，刷新页面就看不到了。</p>
+    </div>
+    <div class="key-row">
+      <code>{{ new_key }}</code>
+      <button class="secondary small" type="button" data-copy="{{ new_key }}">复制</button>
+    </div>
   </div>
   {% endif %}
 
-  <h2>创建 Key</h2>
+  <div class="section-head" style="margin-top: 0;">
+    <h2>创建 Key</h2>
+    <span class="muted">每个 Key 可以单独吊销</span>
+  </div>
+
   {% if projects %}
   <form method="post" action="/console/keys" class="inline-form">
     <div class="field">
@@ -30,38 +44,47 @@
     </div>
   </form>
   {% else %}
-  <p class="muted">还没有项目，先去控制台创建一个。</p>
+  <div class="empty">还没有项目，先去控制台创建一个。</div>
   {% endif %}
 
-  <h2>我的 Key</h2>
+  <div class="section-head">
+    <h2>我的 Key</h2>
+    <span class="muted">{{ keys|length }} 个</span>
+  </div>
+
   {% if keys %}
-  <table>
-    <thead>
-      <tr><th>名称</th><th>前缀</th><th>状态</th><th>创建时间</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for k in keys %}
-      <tr>
-        <td>{{ k.name }}</td>
-        <td><code>{{ k.key_prefix }}…</code></td>
-        <td>
-          {% if k.revoked_at %}<span class="muted">已吊销</span>
-          {% else %}<span class="ok">可用</span>{% endif %}
-        </td>
-        <td>{{ k.created_at.strftime("%Y-%m-%d") }}</td>
-        <td>
-          {% if not k.revoked_at %}
-          <form method="post" action="/console/keys/{{ k.id }}/revoke" style="margin:0;">
-            <button class="ghost" type="submit">吊销</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>名称</th><th>前缀</th><th>状态</th><th>创建时间</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for k in keys %}
+        <tr>
+          <td>{{ k.name }}</td>
+          <td><code>{{ k.key_prefix }}…</code></td>
+          <td>
+            {% if k.revoked_at %}
+            <span class="pill err">已吊销</span>
+            {% else %}
+            <span class="pill ok">可用</span>
+            {% endif %}
+          </td>
+          <td class="muted">{{ k.created_at.strftime("%Y-%m-%d") }}</td>
+          <td>
+            {% if not k.revoked_at %}
+            <form method="post" action="/console/keys/{{ k.id }}/revoke" style="margin: 0;">
+              <button class="ghost small" type="submit">吊销</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p class="muted">还没有 Key。</p>
+  <div class="empty">还没有 Key。用上面的表单生成一个。</div>
   {% endif %}
 </div>
 {% endblock %}

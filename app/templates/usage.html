@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block title %}用量明细 · ModelCenter{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>用量明细</h1>
-  <p class="muted">共 {{ total }} 条记录。</p>
+<div class="page-head">
+  <div>
+    <h1>用量明细</h1>
+    <p class="muted">共 {{ total }} 条记录</p>
+  </div>
+</div>
 
-  <form method="get" action="/console/usage" class="inline-form" style="margin-bottom: 18px;">
+<div class="panel">
+  <form method="get" action="/console/usage" class="filters">
     <div class="field">
       <label for="model">按模型筛选</label>
       <select id="model" name="model">
@@ -18,51 +22,62 @@
         {% endfor %}
       </select>
     </div>
-    <div class="field">
-      <button type="submit">筛选</button>
-    </div>
+    <button class="secondary" type="submit">筛选</button>
   </form>
 
   {% if logs %}
-  <table>
-    <thead>
-      <tr>
-        <th>时间</th><th>模型</th><th>输入</th><th>输出</th><th>费用</th>
-        <th>延迟</th><th>状态</th><th>请求 ID</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for log in logs %}
-      <tr>
-        <td>{{ log.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
-        <td>{{ log.model.public_name }}</td>
-        <td>{{ log.input_tokens }}</td>
-        <td>{{ log.output_tokens }}</td>
-        <td>¥{{ "%.6f"|format(log.price_micros / 1000000) }}</td>
-        <td>{{ log.latency_ms }} ms</td>
-        <td>
-          {% if log.status == "success" %}<span class="ok">成功</span>
-          {% else %}<span class="muted">失败</span>{% endif %}
-        </td>
-        <td><code class="req">{{ log.request_id }}</code></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>模型</th>
+          <th class="num">输入</th>
+          <th class="num">输出</th>
+          <th class="num">费用</th>
+          <th class="num">延迟</th>
+          <th>状态</th>
+          <th>请求 ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="muted" style="white-space: nowrap;">{{ log.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+          <td><span class="model-name">{{ log.model.public_name }}</span></td>
+          <td class="num">{{ log.input_tokens }}</td>
+          <td class="num">{{ log.output_tokens }}</td>
+          <td class="num">
+            {% if log.price_micros %}¥{{ "%.6f"|format(log.price_micros / 1000000) }}{% else %}¥0.00{% endif %}
+          </td>
+          <td class="num">{{ log.latency_ms }} ms</td>
+          <td>
+            {% if log.status == "success" %}
+            <span class="pill ok">成功</span>
+            {% else %}
+            <span class="pill err">失败</span>
+            {% endif %}
+          </td>
+          <td class="req">{{ log.request_id }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   {% if total_pages > 1 %}
   <div class="pager">
     {% if page > 1 %}
-    <a href="/console/usage?page={{ page - 1 }}{% if selected_model %}&model={{ selected_model }}{% endif %}">← 上一页</a>
+    <a href="/console/usage?page={{ page - 1 }}{% if selected_model %}&model={{ selected_model }}{% endif %}">上一页</a>
     {% endif %}
     <span class="muted">第 {{ page }} / {{ total_pages }} 页</span>
     {% if page < total_pages %}
-    <a href="/console/usage?page={{ page + 1 }}{% if selected_model %}&model={{ selected_model }}{% endif %}">下一页 →</a>
+    <a href="/console/usage?page={{ page + 1 }}{% if selected_model %}&model={{ selected_model }}{% endif %}">下一页</a>
     {% endif %}
   </div>
   {% endif %}
   {% else %}
-  <p class="muted">没有符合条件的调用记录。</p>
+  <div class="empty">没有符合条件的调用记录。</div>
   {% endif %}
 </div>
 {% endblock %}

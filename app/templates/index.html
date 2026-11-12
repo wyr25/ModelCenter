@@ -1,41 +1,95 @@
 {% extends "base.html" %}
-{% block title %}模型目录 · ModelCenter{% endblock %}
+{% block title %}ModelCenter · 一个 API，调用多个模型{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>模型目录</h1>
-  <p class="muted">
-    统一模型名，按实际 token 用量后付费。注册后创建 API Key，即可用
-    <code>mc-fast</code> 这样的名字调用。
-  </p>
+<section class="hero">
+  <div class="hero-copy">
+    <h1>把多个模型套餐，<br>变成一个 API。</h1>
+    <p class="lede">
+      ModelCenter 聚合 DeepSeek 与智谱 GLM 的额度，用统一模型名调用，
+      按实际 token 后付费。
+    </p>
+    <div class="hero-actions">
+      <a class="button" href="/console/keys">创建 API Key</a>
+      <a class="button secondary" href="/docs/how-to">查看接入教程</a>
+    </div>
 
-  {% if models %}
+    <div class="pipeline" aria-label="调用链路">
+      <span class="node accent">mc-fast</span>
+      <span class="link"></span>
+      <span class="node">路由</span>
+      <span class="link"></span>
+      <span class="node">DeepSeek / GLM</span>
+      <span class="link"></span>
+      <span class="node">usage_logs</span>
+    </div>
+  </div>
+
+  <div class="terminal" aria-label="请求与响应示例">
+    <div class="terminal-head">
+      <span>请求</span>
+      <span class="faint">POST /v1/chat/completions</span>
+    </div>
+    <pre><code><span class="m">Authorization:</span> Bearer mc_live_xxx
+
+{
+  <span class="k">"model"</span>: <span class="s">"mc-fast"</span>,
+  <span class="k">"messages"</span>: [
+    { <span class="k">"role"</span>: <span class="s">"user"</span>, <span class="k">"content"</span>: <span class="s">"只回复 ok"</span> }
+  ]
+}</code></pre>
+    <div class="terminal-head">
+      <span>响应</span>
+      <span class="faint">200</span>
+    </div>
+    <pre><code>{
+  <span class="k">"model"</span>: <span class="s">"mc-fast"</span>,
+  <span class="k">"choices"</span>: [{ <span class="k">"message"</span>: { <span class="k">"content"</span>: <span class="s">"ok"</span> } }],
+  <span class="k">"usage"</span>: { <span class="k">"prompt_tokens"</span>: 7, <span class="k">"completion_tokens"</span>: 1 }
+}</code></pre>
+  </div>
+</section>
+
+<div class="section-head">
+  <h2>模型目录</h2>
+  <span class="muted">按实际用量后付费</span>
+</div>
+
+{% if models %}
+<div class="table-wrap">
   <table>
     <thead>
       <tr>
-        <th>模型</th><th>适用场景</th><th>输入价格</th><th>输出价格</th><th>上下文</th>
+        <th>模型</th>
+        <th>适用场景</th>
+        <th class="num">输入价格</th>
+        <th class="num">输出价格</th>
+        <th class="num">上下文</th>
       </tr>
     </thead>
     <tbody>
       {% for m in models %}
       <tr>
         <td>
-          <strong>{{ m.public_name }}</strong><br>
-          <span class="muted">{{ m.display_name }}</span>
+          <span class="model-name">{{ m.public_name }}</span>
+          <button class="ghost small" type="button" data-copy="{{ m.public_name }}" style="margin-left: 6px;">复制</button>
+          <div class="muted" style="font-size: 12px;">{{ m.display_name }}</div>
         </td>
         <td>{{ m.scenario }}</td>
-        <td>¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }}/M</td>
-        <td>¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}/M</td>
-        <td>{{ m.context_window }}</td>
+        <td class="num">¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }}/M</td>
+        <td class="num">¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}/M</td>
+        <td class="num">{{ "{:,}".format(m.context_window) }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
-  {% else %}
-  <p class="muted">还没有模型，先运行 <code>python -m app.seed</code>。</p>
-  {% endif %}
-
-  <p class="muted" style="margin-top: 22px;">
-    还没有 Key？<a href="/register">注册</a>后到 <a href="/console/keys">API Key</a> 页面创建。
-  </p>
 </div>
+{% else %}
+<div class="empty">
+  还没有模型。先运行 <code>python -m app.seed</code> 初始化目录。
+</div>
+{% endif %}
+
+<p class="muted" style="margin-top: 20px;">
+  还没有 Key？<a href="/register">注册</a>后到 <a href="/console/keys">API Key</a> 页面创建。
+</p>
 {% endblock %}

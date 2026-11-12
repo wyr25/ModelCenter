@@ -1,81 +1,111 @@
 {% extends "base.html" %}
 {% block title %}控制台 · ModelCenter{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>控制台</h1>
-  <p class="muted">你好，{{ user.display_name or user.email }}</p>
+<div class="page-head">
+  <div>
+    <h1>控制台</h1>
+    <p class="muted">你好，{{ user.display_name or user.email }}</p>
+  </div>
+  <a class="button" href="/console/keys">创建 API Key</a>
+</div>
 
-  <div class="stats">
-    <div class="stat">
-      <span class="muted">本月请求</span>
-      <strong>{{ summary.requests }}</strong>
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>本月</h2>
+    <span class="muted">按实际调用统计</span>
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <span class="label">请求数</span>
+      <span class="value">{{ summary.requests }}</span>
     </div>
-    <div class="stat">
-      <span class="muted">输入 Token</span>
-      <strong>{{ summary.input_tokens }}</strong>
+    <div class="metric">
+      <span class="label">输入 Token</span>
+      <span class="value">{{ summary.input_tokens }}</span>
     </div>
-    <div class="stat">
-      <span class="muted">输出 Token</span>
-      <strong>{{ summary.output_tokens }}</strong>
+    <div class="metric">
+      <span class="label">输出 Token</span>
+      <span class="value">{{ summary.output_tokens }}</span>
     </div>
-    <div class="stat">
-      <span class="muted">本月费用</span>
-      <strong>¥{{ "%.6f"|format(summary.price_micros / 1000000) }}</strong>
+    <div class="metric">
+      <span class="label">费用</span>
+      <span class="value">
+        {% if summary.price_micros %}¥{{ "%.6f"|format(summary.price_micros / 1000000) }}{% else %}¥0.00{% endif %}
+      </span>
     </div>
   </div>
 
-  <h2>我的项目</h2>
+  <div class="section-head">
+    <h2>项目</h2>
+    <span class="muted">{{ projects|length }} 个</span>
+  </div>
+
   {% if projects %}
-  <table>
-    <thead>
-      <tr><th>项目</th><th>额度</th><th>创建时间</th></tr>
-    </thead>
-    <tbody>
-      {% for p in projects %}
-      <tr>
-        <td>{{ p.name }}</td>
-        <td>¥{{ "%.2f"|format(p.credit_limit_micros / 1000000) }}</td>
-        <td>{{ p.created_at.strftime("%Y-%m-%d") }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>项目</th><th class="num">额度</th><th>创建时间</th></tr>
+      </thead>
+      <tbody>
+        {% for p in projects %}
+        <tr>
+          <td>{{ p.name }}</td>
+          <td class="num">¥{{ "%.2f"|format(p.credit_limit_micros / 1000000) }}</td>
+          <td class="muted">{{ p.created_at.strftime("%Y-%m-%d") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p class="muted">还没有项目。</p>
+  <div class="empty">还没有项目。</div>
   {% endif %}
 
-  <h2>最近调用</h2>
+  <div class="section-head">
+    <h2>最近调用</h2>
+    <a href="/console/usage">查看全部</a>
+  </div>
+
   {% if recent %}
-  <table>
-    <thead>
-      <tr>
-        <th>时间</th><th>模型</th><th>输入/输出</th><th>费用</th><th>状态</th><th>请求 ID</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for log in recent %}
-      <tr>
-        <td>{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
-        <td>{{ log.model.public_name }}</td>
-        <td>{{ log.input_tokens }} / {{ log.output_tokens }}</td>
-        <td>¥{{ "%.6f"|format(log.price_micros / 1000000) }}</td>
-        <td>
-          {% if log.status == "success" %}<span class="ok">成功</span>
-          {% else %}<span class="muted">失败</span>{% endif %}
-        </td>
-        <td><code class="req">{{ log.request_id }}</code></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>模型</th>
+          <th class="num">输入 / 输出</th>
+          <th class="num">费用</th>
+          <th>状态</th>
+          <th>请求 ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent %}
+        <tr>
+          <td class="muted" style="white-space: nowrap;">{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
+          <td><span class="model-name">{{ log.model.public_name }}</span></td>
+          <td class="num">{{ log.input_tokens }} / {{ log.output_tokens }}</td>
+          <td class="num">
+            {% if log.price_micros %}¥{{ "%.6f"|format(log.price_micros / 1000000) }}{% else %}¥0.00{% endif %}
+          </td>
+          <td>
+            {% if log.status == "success" %}
+            <span class="pill ok">成功</span>
+            {% else %}
+            <span class="pill err">失败</span>
+            {% endif %}
+          </td>
+          <td class="req">{{ log.request_id }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p class="muted">
+  <div class="empty">
     还没有调用记录。去 <a href="/console/keys">API Key</a> 页面创建一个 Key 试试。
-  </p>
+  </div>
   {% endif %}
-
-  <p style="margin-top: 22px;">
-    <a href="/console/usage">查看全部用量 →</a>
-  </p>
 </div>
 {% endblock %}
