@@ -1,0 +1,34 @@
+from fastapi import FastAPI, Request
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import get_settings
+from .console.routes import router as console_router
+from .gateway.router import router as gateway_router
+from .schemas import OpenAIError, openai_error_response
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title=settings.app_name)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        session_cookie="mc_session",
+        same_site="lax",
+        https_only=False,
+    )
+    app.include_router(console_router)
+    app.include_router(gateway_router)
+
+    @app.exception_handler(OpenAIError)
+    async def _openai_error_handler(request: Request, exc: OpenAIError):
+        return openai_error_response(exc)
+
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}使用教程 · ModelCenter{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>使用教程</h1>
+  <p class="muted">三步拿到 Key，然后用 OpenAI 兼容接口调用。</p>
+
+  <h2>1. 获取 API Key</h2>
+  <ol>
+    <li>注册并登录。</li>
+    <li>打开 <a href="/console/keys">API Key</a>，选择项目，填写名称，点击「生成 Key」。</li>
+    <li>复制明文 Key（格式 <code>mc_live_...</code>），它只显示这一次。</li>
+  </ol>
+
+  <h2>2. Python 调用</h2>
+  <pre><code>pip install openai
+
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="mc_live_xxx",
+    base_url="http://127.0.0.1:8000/v1",
+)
+
+resp = client.chat.completions.create(
+    model="mc-fast",
+    messages=[{"role": "user", "content": "只回复 ok"}],
+)
+print(resp.choices[0].message.content)</code></pre>
+
+  <h2>3. Node.js 调用</h2>
+  <pre><code>npm install openai
+
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: "mc_live_xxx",
+  baseURL: "http://127.0.0.1:8000/v1",
+});
+
+const resp = await client.chat.completions.create({
+  model: "mc-fast",
+  messages: [{ role: "user", content: "只回复 ok" }],
+});
+console.log(resp.choices[0].message.content);</code></pre>
+
+  <h2>4. Coding 工具</h2>
+  <p class="muted">OpenAI 兼容工具（Cline / Continue / Codex 类）这样配置：</p>
+  <pre><code>Base URL: http://127.0.0.1:8000/v1
+API Key:  mc_live_xxx
+Model:    mc-fast</code></pre>
+  <p class="muted">
+    Claude Code 使用 <code>/v1/messages</code>；当前支持非流式纯文本，流式/工具调用待补。
+    配置方式是 <code>ANTHROPIC_BASE_URL=http://127.0.0.1:8000</code>、
+    <code>ANTHROPIC_AUTH_TOKEN=mc_live_xxx</code>。
+  </p>
+
+  <h2>5. 错误码</h2>
+  <table>
+    <thead><tr><th>HTTP</th><th>code</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>401</td><td><code>invalid_api_key</code></td><td>Key 缺失、无效或已吊销</td></tr>
+      <tr><td>402</td><td><code>insufficient_quota</code></td><td>本月项目额度用完</td></tr>
+      <tr><td>429</td><td><code>rate_limit_exceeded</code></td><td>RPM/TPM 超限，看 <code>Retry-After</code></td></tr>
+      <tr><td>404</td><td><code>model_not_found</code></td><td>模型名不在目录里</td></tr>
+      <tr><td>502</td><td><code>upstream_unavailable</code></td><td>所有上游渠道均不可用</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
