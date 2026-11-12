@@ -105,9 +105,18 @@ def main() -> None:
             with SessionLocal() as db:
                 log = _latest_log(db, key_id)
                 if log:
+                    channel = db.get(UpstreamChannel, log.channel_id)
                     print(
-                        "log channel_id=",
-                        log.channel_id,
+                        "log channel=",
+                        channel.name if channel else None,
+                        "tokens=",
+                        log.input_tokens,
+                        "/",
+                        log.output_tokens,
+                        "cost_micros=",
+                        log.cost_micros,
+                        "price_micros=",
+                        log.price_micros,
                         "status=",
                         log.status,
                     )

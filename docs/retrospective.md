@@ -19,9 +19,9 @@
 
 未完成/待补：
 
-- GLM 真实调用与真实故障切换（缺 `GLM_API_KEY`）。
 - Docker 构建（本机未安装 Docker，已用 uvicorn 验证）。
 - 同学试用（需要线下找人）。
+- 真实流式调用冒烟。
 - Claude Messages 流式/工具调用；OpenAI Responses（当前 501 占位）。
 
 ## 2. 实测数据
@@ -33,12 +33,12 @@
 | 自动化测试 | 78 个，全绿 |
 | 上游渠道 | 2 个（DeepSeek / GLM） |
 | 对外模型 | 2 个（`mc-fast` / `mc-reason`） |
-| 真实 DeepSeek 调用 | 2 次成功，7 输入 / 1 输出 token |
+| 真实 DeepSeek 调用 | 7 输入 / 1 输出 token |
 | 单次成本 / 售价 | 22 微元 / 33 微元（毛利 11 微元） |
+| 真实故障切换 | 停用 DeepSeek → GLM，8 / 3 token，成本 0、售价 60 微元 |
 | RPM=1 连续请求 | 第 1 次 200，第 2 次 429，`Retry-After: 59` |
-| 账单一致性 | `summarize_month` 66 微元 = `usage_logs` 直接求和 66 微元 |
+| 账单一致性 | `summarize_month` 126 微元 = `usage_logs` 直接求和 126 微元 |
 | 同学试用 | pending |
-| GLM 真实调用 | pending（缺 Key） |
 
 明细见 [test-log.md](test-log.md)。
 
@@ -95,7 +95,7 @@
 
 | 假设 | 结论 | 依据 |
 |---|---|---|
-| 两个 OpenAI 兼容上游足够跑通聚合链路 | 成立 | DeepSeek 真实调用 200，模型名改写和 usage 都正确 |
+| 两个 OpenAI 兼容上游足够跑通聚合链路 | 成立 | DeepSeek 主链路 200；停用 DeepSeek 后自动切到 GLM，渠道归属和计量都正确 |
 | 以响应 `usage` 为准可以稳定计费 | 成立 | 真实响应带 usage，账单与明细一致 |
 | 流式场景需要单独处理计量 | 成立 | 必须注入 `include_usage`，且要处理拆包 |
 | 进程内限流够 MVP | 成立（单进程） | RPM=1 时第二次 429；多实例需换 Redis |
@@ -133,7 +133,7 @@
 - 实现 Claude Messages 非流式映射：`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI 请求，响应映射回 Anthropic 结构，复用鉴权、限流、计量与账单。
 - 实现 RPM/TPM/项目额度三级防护；RPM=1 时第二次请求返回 429 + `Retry-After`。
 - 编写 78 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、Claude Messages 映射、控制台与账单。
-- 真实调用验证：DeepSeek 主链路 200，7/1 token，成本 22 微元、售价 33 微元；账单汇总与明细一致。
+- 真实调用验证：DeepSeek 主链路 200，7/1 token，成本 22 微元、售价 33 微元；停用 DeepSeek 后自动切到 GLM，8/3 token；账单汇总与明细一致（126 = 126）。
 
 ### 6.3 待补数据（试用后填）
 
@@ -178,7 +178,7 @@ A：先做「一个上游 + 计量 + 账单」的最小闭环，再加第二渠�
 
 ## 8. 下一步
 
-- 配置 `GLM_API_KEY`，跑通真实故障切换。
+- 跑一次真实流式调用冒烟（目前流式只用假 SSE 覆盖）。
 - 在服务器上构建 Docker 镜像，拿到公网地址。
 - 找 1–3 名同学试用，补 test-log 和简历数据。
 - 补 Claude Messages 流式与工具调用，让 Claude Code 完整可用。

@@ -158,6 +158,7 @@ MVP 用 `python -m app.seed` 完成配置；管理后台是后续版本。
 
 - 自动化测试全绿（当前 78 个）。
 - 真实 DeepSeek 调用成功，响应模型名改写为 `mc-fast`，usage 落库。
+- 停用 DeepSeek 后自动切到 GLM，渠道归属和计量正确。
 - RPM=1 时第二次请求返回 429 + `Retry-After`。
 - 月度账单汇总与 `usage_logs` 直接求和一致。
 - 具体记录见 [test-log.md](test-log.md)。

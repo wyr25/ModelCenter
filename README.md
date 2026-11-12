@@ -117,9 +117,10 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 - 上游渠道：2 个（DeepSeek / GLM）
 - 对外模型：2 个（`mc-fast` / `mc-reason`）
 - 自动化测试：78 个
-- 真实 DeepSeek 调用：2 次成功，7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
+- 真实 DeepSeek 调用：7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
+- 真实故障切换：停用 DeepSeek 后自动切到 GLM，8 / 3 token，成本 0、售价 60 微元
 - RPM=1：第二次请求 429，`Retry-After: 59`
-- 账单一致性：`summarize_month` 66 微元 = `usage_logs` 直接求和 66 微元
+- 账单一致性：`summarize_month` 126 微元 = `usage_logs` 直接求和 126 微元
 - 同学试用：pending
 
 明细见 [docs/test-log.md](docs/test-log.md)，复盘见 [docs/retrospective.md](docs/retrospective.md)，PRD 见 [docs/prd.md](docs/prd.md)。

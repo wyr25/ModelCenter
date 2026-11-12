@@ -8,8 +8,8 @@
 - 系统：Windows 11
 - Python：3.14.2（项目要求 3.11+）
 - 数据库：SQLite
-- 入口：`TestClient(create_app())`，真实上游 `api.deepseek.com`
-- 上游 Key：`DEEPSEEK_API_KEY` 已配置；`GLM_API_KEY` 当时未配置
+- 入口：`TestClient(create_app())`，真实上游 `api.deepseek.com` + `open.bigmodel.cn`
+- 上游 Key：`DEEPSEEK_API_KEY`、`GLM_API_KEY` 均已配置
 
 ## 端到端结果
 
@@ -18,19 +18,32 @@
 | 1 | 主链路（非流式） | `mc-fast` | deepseek | `7ba0dc4812f247a5813af99a556a8a55` | 7 / 1 | 22 | 33 | 200 |
 | 2 | 主链路（非流式） | `mc-fast` | deepseek | `6e314289569e4ad9a0c8f0d84ba77f03` | 7 / 1 | 22 | 33 | 200 |
 | 3 | 修复轮后复跑 | `mc-fast` | deepseek | `d6b7d612b08e49f28a99fdd79715b6ef` | 7 / 1 | 22 | 33 | 200 |
-| 3 | RPM=1 连续请求 | `mc-fast` | — | — | — | — | — | 第 1 次 200，第 2 次 429，`Retry-After: 59` |
-| 4 | 账单一致性 | — | — | — | — | — | 汇总 66 / 明细 66 | 一致 |
+| 4 | 主链路（故障切换运行） | `mc-fast` | deepseek | `928a6665f48a4cb78c00382fd47860c7` | 7 / 1 | 22 | 33 | 200 |
+| 5 | 停用 DeepSeek 后自动切换 | `mc-fast` | **glm** | `97224eeb1ff741ffb8ae3a7e1bc3b9d0` | 8 / 3 | 0 | 60 | 200 |
+| 6 | RPM=1 第 1 次 | `mc-fast` | deepseek | `81a9a775ca5f4442b4c6e03b05182369` | 7 / 1 | 22 | 33 | 200 |
+| 7 | RPM=1 第 2 次 | `mc-fast` | — | — | — | — | — | 429，`Retry-After: 59` |
+| 8 | 账单一致性 | — | — | — | — | — | 汇总 126 / 明细 126 | 一致 |
 
 ### 计算核对
 
-- 成本：7 × ¥2/M + 1 × ¥8/M = 14 + 8 = 22 微元
-- 售价：7 × ¥3/M + 1 × ¥12/M = 21 + 12 = 33 微元
-- 毛利：11 微元/次
+- DeepSeek 主链路成本：7 × ¥2/M + 1 × ¥8/M = 14 + 8 = 22 微元
+- DeepSeek 主链路售价：7 × ¥3/M + 1 × ¥12/M = 21 + 12 = 33 微元
+- GLM 故障切换售价：8 × ¥3/M + 3 × ¥12/M = 24 + 36 = 60 微元
+- GLM 故障切换成本：演示配置把 `glm-4-flash` 成本设为 0，所以成本 0、毛利 60 微元
+- 最新账单：33（主链路）+ 60（故障切换）+ 33（429 第 1 次）= 126 微元，与明细一致
+
+### 故障切换验证
+
+1. 把 `deepseek` 渠道的 `status` 改为 `disabled`。
+2. 用同一个 `mc-fast` 请求调用。
+3. 响应 200，`model` 仍是 `mc-fast`，但 `usage_logs.channel_id` 指向 `glm`。
+4. 恢复 `deepseek` 的 `status`。
+5. 结论：路由优先级、故障切换、计量归属都按预期工作。
 
 ### 未执行
 
-- **GLM 真实调用 / 故障切换**：`GLM_API_KEY` 未配置，脚本自动跳过。配置后运行 `scripts/smoke_test.py` 的 `[2]` 段即可补上。
-- **流式真实调用**：自动化测试用假 SSE 覆盖；真实 Key 的流式冒烟未跑。
+- **真实流式调用**：自动化测试用假 SSE 覆盖；真实 Key 的流式冒烟未跑。
+- **Docker 构建 / 公网部署**：本机未安装 Docker，未部署到公网。
 - **同学试用**：pending，见下方表格。
 
 ## 复现方式
