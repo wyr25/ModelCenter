@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import get_settings
 from .console.routes import router as console_router
+from .gateway.router import router as gateway_router
+from .schemas import OpenAIError, openai_error_response
 
 
 def create_app() -> FastAPI:
@@ -16,6 +18,11 @@ def create_app() -> FastAPI:
         https_only=False,
     )
     app.include_router(console_router)
+    app.include_router(gateway_router)
+
+    @app.exception_handler(OpenAIError)
+    async def _openai_error_handler(request: Request, exc: OpenAIError):
+        return openai_error_response(exc)
 
     @app.get("/healthz")
     def healthz():

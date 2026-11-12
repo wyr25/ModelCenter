@@ -88,3 +88,38 @@ def existing_key(db_session, user_project):
     db_session.add(key)
     db_session.commit()
     return key
+
+
+@pytest.fixture()
+def api_key_headers(db_session, user_project):
+    from app.models import ApiKey
+    from app.security import generate_api_key
+
+    plaintext, prefix, key_hash = generate_api_key()
+    key = ApiKey(
+        project_id=user_project.id,
+        name="test",
+        key_prefix=prefix,
+        key_hash=key_hash,
+    )
+    db_session.add(key)
+    db_session.commit()
+    return {"Authorization": f"Bearer {plaintext}"}
+
+
+@pytest.fixture()
+def revoked_key_headers(db_session, user_project):
+    from app.models import ApiKey, utcnow
+    from app.security import generate_api_key
+
+    plaintext, prefix, key_hash = generate_api_key()
+    key = ApiKey(
+        project_id=user_project.id,
+        name="revoked",
+        key_prefix=prefix,
+        key_hash=key_hash,
+        revoked_at=utcnow(),
+    )
+    db_session.add(key)
+    db_session.commit()
+    return {"Authorization": f"Bearer {plaintext}"}
