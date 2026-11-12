@@ -16,6 +16,7 @@ def _fresh_db():
     from app.config import get_settings
 
     get_settings.cache_clear()
+    import app.models  # noqa: F401  (register tables on Base.metadata)
     from app.db import Base, engine
 
     Base.metadata.drop_all(bind=engine)
