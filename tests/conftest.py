@@ -52,3 +52,39 @@ def seeded_user(db_session):
     db_session.add(user)
     db_session.commit()
     return user
+
+
+@pytest.fixture()
+def user_project(db_session, seeded_user):
+    from app.models import Project
+
+    project = Project(user_id=seeded_user.id, name="默认项目")
+    db_session.add(project)
+    db_session.commit()
+    return project
+
+
+@pytest.fixture()
+def logged_in(client, seeded_user):
+    r = client.post(
+        "/login",
+        data={"email": "u@x.com", "password": "pw123456"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    return client
+
+
+@pytest.fixture()
+def existing_key(db_session, user_project):
+    from app.models import ApiKey
+
+    key = ApiKey(
+        project_id=user_project.id,
+        name="existing",
+        key_prefix="mc_live_exist",
+        key_hash="c" * 64,
+    )
+    db_session.add(key)
+    db_session.commit()
+    return key

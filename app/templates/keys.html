@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}API Key · ModelCenter{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>API Key</h1>
+  <p class="muted">用 Key 调用 ModelCenter 的模型接口。数据库只保存哈希，明文只显示这一次。</p>
+
+  {% if new_key %}
+  <div class="key-box">
+    <div class="muted">新 Key（只显示这一次，请立即复制保存）</div>
+    <code>{{ new_key }}</code>
+  </div>
+  {% endif %}
+
+  <h2>创建 Key</h2>
+  {% if projects %}
+  <form method="post" action="/console/keys" class="inline-form">
+    <div class="field">
+      <label for="project_id">项目</label>
+      <select id="project_id" name="project_id">
+        {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="name">Key 名称</label>
+      <input id="name" name="name" value="laptop" required>
+    </div>
+    <div class="field">
+      <button type="submit">生成 Key</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">还没有项目，先去控制台创建一个。</p>
+  {% endif %}
+
+  <h2>我的 Key</h2>
+  {% if keys %}
+  <table>
+    <thead>
+      <tr><th>名称</th><th>前缀</th><th>状态</th><th>创建时间</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for k in keys %}
+      <tr>
+        <td>{{ k.name }}</td>
+        <td><code>{{ k.key_prefix }}…</code></td>
+        <td>
+          {% if k.revoked_at %}<span class="muted">已吊销</span>
+          {% else %}<span class="ok">可用</span>{% endif %}
+        </td>
+        <td>{{ k.created_at.strftime("%Y-%m-%d") }}</td>
+        <td>
+          {% if not k.revoked_at %}
+          <form method="post" action="/console/keys/{{ k.id }}/revoke" style="margin:0;">
+            <button class="ghost" type="submit">吊销</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有 Key。</p>
+  {% endif %}
+</div>
+{% endblock %}
