@@ -1,5 +1,6 @@
 import os
 import time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -227,4 +228,80 @@ async def forward_chat_nonstream(
         latency_ms=latency_ms,
         error_code="upstream_unavailable",
         error_message=f"所有上游渠道均不可用：{last_error_message}",
+    )
+
+
+@dataclass
+class StreamEvent:
+    route: RouteCandidate | None = None
+    data: bytes | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    done: bool = False
+
+
+async def stream_with_failover(
+    db: Session, public_model: str, payload: dict
+) -> AsyncIterator[StreamEvent]:
+    routes = select_routes(db, public_model)
+    if not routes:
+        yield StreamEvent(
+            error_code="model_not_found",
+            error_message=f"模型 {public_model} 不存在或不可用",
+            done=True,
+        )
+        return
+
+    settings = get_settings()
+    for route in routes:
+        upstream_payload = dict(payload)
+        upstream_payload["model"] = route.upstream_model
+        api_key = resolve_upstream_key(route.api_key_env)
+        if not api_key:
+            _record_failure(db, route)
+            continue
+
+        url = f"{route.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=settings.upstream_timeout_seconds
+            ) as client:
+                async with client.stream(
+                    "POST", url, json=upstream_payload, headers=headers
+                ) as response:
+                    if response.status_code in RETRYABLE_STATUS:
+                        await response.aread()
+                        _record_failure(db, route)
+                        continue
+
+                    if response.status_code >= 400:
+                        body = await response.aread()
+                        yield StreamEvent(
+                            route=route,
+                            error_code="upstream_error",
+                            error_message=body.decode(
+                                "utf-8", "replace"
+                            )[:500],
+                            done=True,
+                        )
+                        return
+
+                    _record_success(db, route)
+                    async for chunk in response.aiter_bytes():
+                        yield StreamEvent(route=route, data=chunk)
+                    yield StreamEvent(route=route, done=True)
+                    return
+        except httpx.HTTPError:
+            _record_failure(db, route)
+            continue
+
+    yield StreamEvent(
+        error_code="upstream_unavailable",
+        error_message="所有上游渠道均不可用",
+        done=True,
     )

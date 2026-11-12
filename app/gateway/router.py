@@ -1,4 +1,8 @@
+import json
+import time
+
 from fastapi import APIRouter, Body, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -7,9 +11,9 @@ from ..deps import ApiKeyContext, get_api_key_context
 from ..models import Model
 from ..rate_limit import limiter
 from ..schemas import OpenAIError
-from .metering import extract_usage, record_usage
+from .metering import extract_usage, parse_sse_usage, record_usage
 from .quota import month_spend_micros
-from .upstream import forward_chat_nonstream
+from .upstream import forward_chat_nonstream, stream_with_failover
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -52,6 +56,14 @@ async def chat_completions(
             status_code=400,
         )
 
+    model = db.scalar(select(Model).where(Model.public_name == model_name))
+    if model is None:
+        raise OpenAIError(
+            message=f"模型 {model_name} 不存在或不可用。",
+            code="model_not_found",
+            status_code=404,
+        )
+
     limit_result = limiter.consume(
         f"rpm:{ctx.api_key.id}", 1, ctx.api_key.rpm_limit, 60
     )
@@ -86,51 +98,45 @@ async def chat_completions(
             status_code=402,
         )
 
+    if payload.get("stream"):
+        return _streaming_response(
+            db, ctx, model, model_name, payload, tpm_key
+        )
+
     result = await forward_chat_nonstream(db, model_name, payload)
-
-    model = db.scalar(select(Model).where(Model.public_name == model_name))
-    if model is not None:
-        if result.ok:
-            input_tokens, output_tokens = extract_usage(result.body)
-            limiter.consume(
-                tpm_key,
-                input_tokens + output_tokens,
-                ctx.api_key.tpm_limit,
-                60,
-            )
-            record_usage(
-                db,
-                ctx,
-                result.route,
-                model,
-                input_tokens,
-                output_tokens,
-                status="success",
-                http_status=200,
-                latency_ms=result.latency_ms,
-            )
-        else:
-            record_usage(
-                db,
-                ctx,
-                result.route,
-                model,
-                0,
-                0,
-                status="error",
-                http_status=502,
-                latency_ms=result.latency_ms,
-                error_code=result.error_code,
-                error_message=result.error_message,
-            )
-
-    if not result.ok:
-        if result.error_code == "model_not_found":
-            raise OpenAIError(
-                message=f"模型 {model_name} 不存在或不可用。",
-                code="model_not_found",
-                status_code=404,
-            )
+    if result.ok:
+        input_tokens, output_tokens = extract_usage(result.body)
+        limiter.consume(
+            tpm_key,
+            input_tokens + output_tokens,
+            ctx.api_key.tpm_limit,
+            60,
+        )
+        record_usage(
+            db,
+            ctx,
+            result.route,
+            model,
+            input_tokens,
+            output_tokens,
+            status="success",
+            http_status=200,
+            latency_ms=result.latency_ms,
+        )
+    else:
+        record_usage(
+            db,
+            ctx,
+            result.route,
+            model,
+            0,
+            0,
+            status="error",
+            http_status=502,
+            latency_ms=result.latency_ms,
+            error_code=result.error_code,
+            error_message=result.error_message,
+        )
         raise OpenAIError(
             message=result.error_message or "上游调用失败。",
             code=result.error_code or "upstream_error",
@@ -138,6 +144,103 @@ async def chat_completions(
         )
 
     return result.body
+
+
+def _streaming_response(
+    db: Session,
+    ctx: ApiKeyContext,
+    model: Model,
+    model_name: str,
+    payload: dict,
+    tpm_key: str,
+) -> StreamingResponse:
+    stream_payload = dict(payload)
+    stream_options = dict(stream_payload.get("stream_options") or {})
+    stream_options.setdefault("include_usage", True)
+    stream_payload["stream_options"] = stream_options
+
+    async def generate():
+        input_tokens = 0
+        output_tokens = 0
+        used_route = None
+        error_code = None
+        error_message = None
+        recorded = False
+        started = time.perf_counter()
+
+        try:
+            async for event in stream_with_failover(
+                db, model_name, stream_payload
+            ):
+                if event.route is not None:
+                    used_route = event.route
+                if event.data:
+                    yield event.data
+                    input_tokens, output_tokens = parse_sse_usage(
+                        event.data, input_tokens, output_tokens
+                    )
+                if event.error_code:
+                    error_code = event.error_code
+                    error_message = event.error_message
+                    error_body = json.dumps(
+                        {
+                            "error": {
+                                "message": error_message
+                                or "上游调用失败。",
+                                "type": "upstream_error",
+                                "code": error_code,
+                            }
+                        },
+                        ensure_ascii=False,
+                    ).encode("utf-8")
+                    yield b"data: " + error_body + b"\n\n"
+                if event.done:
+                    break
+        finally:
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            if used_route is not None and not recorded:
+                recorded = True
+                if error_code is not None:
+                    record_usage(
+                        db,
+                        ctx,
+                        used_route,
+                        model,
+                        0,
+                        0,
+                        status="error",
+                        http_status=502,
+                        latency_ms=latency_ms,
+                        error_code=error_code,
+                        error_message=error_message,
+                    )
+                else:
+                    limiter.consume(
+                        tpm_key,
+                        input_tokens + output_tokens,
+                        ctx.api_key.tpm_limit,
+                        60,
+                    )
+                    record_usage(
+                        db,
+                        ctx,
+                        used_route,
+                        model,
+                        input_tokens,
+                        output_tokens,
+                        status="success",
+                        http_status=200,
+                        latency_ms=latency_ms,
+                    )
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/responses")

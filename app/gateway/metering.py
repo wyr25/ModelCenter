@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from sqlalchemy.orm import Session
@@ -16,6 +17,40 @@ def extract_usage(body: dict | None) -> tuple[int, int]:
         usage.get("completion_tokens", usage.get("output_tokens", 0)) or 0
     )
     return int(input_tokens), int(output_tokens)
+
+
+def parse_sse_usage(
+    chunk: bytes, input_tokens: int, output_tokens: int
+) -> tuple[int, int]:
+    text = chunk.decode("utf-8", "ignore")
+    for line in text.splitlines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            obj = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        usage = obj.get("usage")
+        if not usage:
+            continue
+        input_tokens = int(
+            usage.get(
+                "prompt_tokens",
+                usage.get("input_tokens", input_tokens),
+            )
+            or input_tokens
+        )
+        output_tokens = int(
+            usage.get(
+                "completion_tokens",
+                usage.get("output_tokens", output_tokens),
+            )
+            or output_tokens
+        )
+    return input_tokens, output_tokens
 
 
 def micros_for(tokens: int, price_micros_per_1m: int) -> int:
