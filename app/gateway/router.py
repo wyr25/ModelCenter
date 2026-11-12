@@ -12,6 +12,7 @@ from ..models import Model
 from ..rate_limit import limiter
 from ..schemas import OpenAIError
 from .metering import extract_usage, parse_sse_usage, record_usage
+from .protocols import ClaudeMessagesAdapter, ProtocolError
 from .quota import month_spend_micros
 from .upstream import forward_chat_nonstream, stream_with_failover
 
@@ -42,20 +43,9 @@ def list_models(
     }
 
 
-@router.post("/chat/completions")
-async def chat_completions(
-    payload: dict = Body(...),
-    ctx: ApiKeyContext = Depends(get_api_key_context),
-    db: Session = Depends(get_db),
-):
-    model_name = payload.get("model")
-    if not isinstance(model_name, str) or not model_name:
-        raise OpenAIError(
-            message="请求体缺少 model 字段。",
-            code="invalid_request_error",
-            status_code=400,
-        )
-
+def _preflight(
+    db: Session, ctx: ApiKeyContext, model_name: str
+) -> tuple[Model, str]:
     model = db.scalar(select(Model).where(Model.public_name == model_name))
     if model is None:
         raise OpenAIError(
@@ -97,6 +87,25 @@ async def chat_completions(
             code="insufficient_quota",
             status_code=402,
         )
+
+    return model, tpm_key
+
+
+@router.post("/chat/completions")
+async def chat_completions(
+    payload: dict = Body(...),
+    ctx: ApiKeyContext = Depends(get_api_key_context),
+    db: Session = Depends(get_db),
+):
+    model_name = payload.get("model")
+    if not isinstance(model_name, str) or not model_name:
+        raise OpenAIError(
+            message="请求体缺少 model 字段。",
+            code="invalid_request_error",
+            status_code=400,
+        )
+
+    model, tpm_key = _preflight(db, ctx, model_name)
 
     if payload.get("stream"):
         return _streaming_response(
@@ -265,11 +274,82 @@ def responses_not_implemented(
 
 
 @router.post("/messages")
-def messages_not_implemented(
+async def messages(
+    payload: dict = Body(...),
     ctx: ApiKeyContext = Depends(get_api_key_context),
+    db: Session = Depends(get_db),
 ):
-    raise OpenAIError(
-        message="当前版本只支持 /v1/chat/completions；Claude Messages API 将在后续版本提供。",
-        code="not_implemented",
-        status_code=501,
+    if payload.get("stream"):
+        raise OpenAIError(
+            message="Claude Messages 流式暂未实现；当前支持非流式文本。",
+            code="not_implemented",
+            status_code=501,
+        )
+
+    model_name = payload.get("model")
+    if not isinstance(model_name, str) or not model_name:
+        raise OpenAIError(
+            message="请求体缺少 model 字段。",
+            code="invalid_request_error",
+            status_code=400,
+        )
+
+    adapter = ClaudeMessagesAdapter()
+    try:
+        upstream_payload = adapter.to_upstream(payload)
+    except ProtocolError as exc:
+        raise OpenAIError(
+            message=str(exc),
+            code="invalid_request_error",
+            status_code=400,
+        )
+
+    model, tpm_key = _preflight(db, ctx, model_name)
+    result = await forward_chat_nonstream(db, model_name, upstream_payload)
+    if not result.ok:
+        record_usage(
+            db,
+            ctx,
+            result.route,
+            model,
+            0,
+            0,
+            status="error",
+            http_status=502,
+            latency_ms=result.latency_ms,
+            error_code=result.error_code,
+            error_message=result.error_message,
+        )
+        raise OpenAIError(
+            message=result.error_message or "上游调用失败。",
+            code=result.error_code or "upstream_error",
+            status_code=502,
+        )
+
+    input_tokens, output_tokens = extract_usage(result.body)
+    limiter.consume(
+        tpm_key,
+        input_tokens + output_tokens,
+        ctx.api_key.tpm_limit,
+        60,
     )
+    record_usage(
+        db,
+        ctx,
+        result.route,
+        model,
+        input_tokens,
+        output_tokens,
+        status="success",
+        http_status=200,
+        latency_ms=result.latency_ms,
+    )
+
+    try:
+        return adapter.from_upstream(result.body)
+    except ProtocolError as exc:
+        raise OpenAIError(
+            message=str(exc),
+            code="upstream_error",
+            status_code=502,
+        )

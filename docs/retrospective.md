@@ -10,6 +10,7 @@
 - 2 个对外模型：`mc-fast`、`mc-reason`，内部映射到上游真实模型名。
 - 注册/登录、项目、API Key（SHA-256 哈希、只显示一次、可吊销）。
 - OpenAI 兼容 `/v1/chat/completions`，非流式 + 流式 SSE。
+- Claude Messages 非流式纯文本映射（`/v1/messages`）。
 - Token 计量、成本/售价、请求级 `usage_logs`、月度账单与毛利。
 - RPM/TPM/项目额度三级防护。
 - 429/5xx/超时自动切换 + 连续失败熔断。
@@ -21,7 +22,7 @@
 - GLM 真实调用与真实故障切换（缺 `GLM_API_KEY`）。
 - Docker 构建（本机未安装 Docker，已用 uvicorn 验证）。
 - 同学试用（需要线下找人）。
-- Claude Messages / OpenAI Responses（当前 501 占位）。
+- Claude Messages 流式/工具调用；OpenAI Responses（当前 501 占位）。
 
 ## 2. 实测数据
 
@@ -29,7 +30,7 @@
 
 | 项目 | 结果 |
 |---|---|
-| 自动化测试 | 56 个，全绿 |
+| 自动化测试 | 64 个，全绿 |
 | 上游渠道 | 2 个（DeepSeek / GLM） |
 | 对外模型 | 2 个（`mc-fast` / `mc-reason`） |
 | 真实 DeepSeek 调用 | 2 次成功，7 输入 / 1 输出 token |
@@ -106,8 +107,9 @@
 - 设计并实现多上游 LLM API 聚合网关：统一模型目录与 OpenAI 兼容 `/v1/chat/completions`，支持非流式与 SSE 流式调用。
 - 实现渠道路由与故障切换：按优先级选择上游，429/5xx/超时自动切备用渠道，连续 3 次失败熔断 60 秒。
 - 实现 Token 计量与账单：以响应 `usage` 为准，金额用整数微元，成本/售价分离，失败请求 0 元；月度账单按模型聚合并计算毛利。
+- 实现 Claude Messages 非流式映射：`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI 请求，响应映射回 Anthropic 结构，复用鉴权、限流、计量与账单。
 - 实现 RPM/TPM/项目额度三级防护；RPM=1 时第二次请求返回 429 + `Retry-After`。
-- 编写 56 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、控制台与账单。
+- 编写 64 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、Claude Messages 映射、控制台与账单。
 - 真实调用验证：DeepSeek 主链路 200，7/1 token，成本 22 微元、售价 33 微元；账单汇总与明细一致。
 
 ### 6.3 待补数据（试用后填）
@@ -143,7 +145,7 @@ A：项目有 `credit_limit_micros`，每次请求前用 `month_spend_micros` �
 A：成本在 `model_routes`（同一个对外模型可能走不同上游，成本不同），售价在 `models`。账单能分别求和，算出毛利。
 
 **Q8：多协议怎么体现？**
-A：数据模型和路由里有 `protocol` 字段，网关按协议做适配层。当前实现了 OpenAI 兼容的 chat completions；Responses/Claude Messages 返回明确的 501，并在 Roadmap 里。这样不是"硬编码一个协议"，而是留了扩展点。
+A：数据模型和路由里有 `protocol` 字段，网关按协议做适配层。当前实现了 OpenAI 兼容的 chat completions，以及 Claude Messages 的非流式纯文本映射；Responses 返回明确的 501，Claude Messages 的流式/工具调用在 Roadmap 里。这样不是"硬编码一个协议"，而是留了扩展点。
 
 **Q9：最大的不足是什么？**
 A：单进程限流、SQLite、没有真实支付、Claude Messages 未实现、同学试用样本还没补。生产化要换 Redis/Postgres、加管理后台和支付。
@@ -156,5 +158,5 @@ A：先做「一个上游 + 计量 + 账单」的最小闭环，再加第二渠�
 - 配置 `GLM_API_KEY`，跑通真实故障切换。
 - 在服务器上构建 Docker 镜像，拿到公网地址。
 - 找 1–3 名同学试用，补 test-log 和简历数据。
-- 做 Claude Messages 最小映射（Task 19）。
+- 补 Claude Messages 流式与工具调用，让 Claude Code 完整可用。
 - 生产化：Redis 限流、Postgres、管理后台、支付。

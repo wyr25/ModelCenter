@@ -8,7 +8,7 @@ ModelCenter 是一个 LLM API 聚合平台 MVP：
 
 - **上游**：接入 DeepSeek、智谱 GLM 两个渠道，记录模型、成本、限速和健康状态。
 - **平台**：统一模型目录、项目/API Key、RPM/TPM/额度限流、429/超时自动切换。
-- **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式），按 token 计量并生成月度账单。
+- **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式）+ Claude Messages 非流式映射，按 token 计量并生成月度账单。
 
 一句话链路：
 
@@ -112,7 +112,7 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 - 上游渠道：2 个（DeepSeek / GLM）
 - 对外模型：2 个（`mc-fast` / `mc-reason`）
-- 自动化测试：56 个
+- 自动化测试：64 个
 - 真实 DeepSeek 调用：2 次成功，7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
 - RPM=1：第二次请求 429，`Retry-After: 59`
 - 账单一致性：`summarize_month` 66 微元 = `usage_logs` 直接求和 66 微元
@@ -122,7 +122,7 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 ## 限制（MVP 有意收窄）
 
-- `/v1/responses`、`/v1/messages` 返回 501；当前只实现 OpenAI 兼容 `/v1/chat/completions`。
+- `/v1/responses` 返回 501；`/v1/messages` 已支持非流式纯文本映射，流式/工具调用待补。
 - 限流是进程内固定窗口，多实例部署需换 Redis。
 - SQLite 适合单机 MVP；生产建议 PostgreSQL。
 - 未做充值/支付，额度是项目级 credit limit。
@@ -181,7 +181,8 @@ docs/tutorials/     接入教程
 
 ## Roadmap
 
-- [ ] Claude Messages 最小映射（`/v1/messages`）
+- [x] Claude Messages 非流式最小映射（`/v1/messages`）
+- [ ] Claude Messages 流式与工具调用
 - [ ] OpenAI Responses API
 - [ ] Redis 限流 + 多实例
 - [ ] 管理后台（渠道/模型/路由 CRUD）

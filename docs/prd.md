@@ -31,6 +31,7 @@
 - 统一模型目录：`mc-fast`、`mc-reason`，内部映射到上游真实模型名。
 - 注册/登录、项目、API Key（SHA-256 哈希、创建时显示一次、可吊销）。
 - OpenAI 兼容 `/v1/chat/completions`，支持非流式与流式（SSE）。
+- Claude Messages 非流式纯文本映射（`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI）。
 - Token 计量：输入/输出 Token、上游成本、用户售价、请求级明细。
 - RPM/TPM/项目额度三级防护。
 - 429/5xx/超时故障切换 + 连续失败熔断。
@@ -39,7 +40,7 @@
 
 ### 不做（有意收窄）
 
-- OpenAI Responses / Claude Messages 全量（当前返回 501 占位）。
+- OpenAI Responses 全量；Claude Messages 只做非流式文本映射，流式/工具调用待补。
 - 真实支付/充值（额度是项目级 credit limit）。
 - 多实例 Redis 限流（当前是进程内固定窗口）。
 - 管理后台 CRUD（用 seed 脚本配置渠道/模型/路由）。
@@ -155,7 +156,7 @@ MVP 用 `python -m app.seed` 完成配置；管理后台是后续版本。
 
 ## 12. 验收标准
 
-- 自动化测试全绿（当前 55 个）。
+- 自动化测试全绿（当前 64 个）。
 - 真实 DeepSeek 调用成功，响应模型名改写为 `mc-fast`，usage 落库。
 - RPM=1 时第二次请求返回 429 + `Retry-After`。
 - 月度账单汇总与 `usage_logs` 直接求和一致。

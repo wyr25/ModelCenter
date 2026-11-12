@@ -35,7 +35,3 @@ def test_unimplemented_protocols_return_501(client, api_key_headers):
     r = client.post("/v1/responses", headers=api_key_headers, json={})
     assert r.status_code == 501
     assert r.json()["error"]["code"] == "not_implemented"
-
-    r = client.post("/v1/messages", headers=api_key_headers, json={})
-    assert r.status_code == 501
-    assert r.json()["error"]["code"] == "not_implemented"

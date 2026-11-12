@@ -1,7 +1,7 @@
 # 在 Coding 工具中接入 ModelCenter
 
-> 当前 MVP 只实现了 OpenAI 兼容的 `/v1/chat/completions`（含流式）。  
-> `/v1/messages`（Claude Messages）和 `/v1/responses` 会返回 501，见文末说明。
+> 当前 MVP 支持 OpenAI 兼容的 `/v1/chat/completions`（含流式）和 Claude Messages 非流式纯文本映射。  
+> `/v1/responses` 返回 501；Claude Messages 的流式/工具调用待补，见文末说明。
 
 ## 通用配置
 
@@ -44,8 +44,20 @@ export ANTHROPIC_BASE_URL="http://127.0.0.1:8000"
 export ANTHROPIC_AUTH_TOKEN="mc_live_xxx"
 ```
 
-但要注意：**当前 MVP 的 `/v1/messages` 返回 501**，所以 Claude Code 还无法直接使用。  
-Roadmap 里已列出「Claude Messages 最小映射」，实现后这几行配置即可生效。
+注意：**当前 `/v1/messages` 支持非流式纯文本**，可以直接验证协议映射：
+
+```bash
+curl http://127.0.0.1:8000/v1/messages \
+  -H "Authorization: Bearer mc_live_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mc-fast",
+    "max_tokens": 64,
+    "messages": [{"role": "user", "content": "只回复 ok"}]
+  }'
+```
+
+但 Claude Code 还需要流式与工具调用，因此目前还不能完整使用；流式/工具调用在 Roadmap 里。
 
 ## 3. 流式要求
 
