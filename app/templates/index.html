@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}模型目录 · ModelCenter{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>模型目录</h1>
+  <p class="muted">
+    统一模型名，按实际 token 用量后付费。注册后创建 API Key，即可用
+    <code>mc-fast</code> 这样的名字调用。
+  </p>
+
+  {% if models %}
+  <table>
+    <thead>
+      <tr>
+        <th>模型</th><th>适用场景</th><th>输入价格</th><th>输出价格</th><th>上下文</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in models %}
+      <tr>
+        <td>
+          <strong>{{ m.public_name }}</strong><br>
+          <span class="muted">{{ m.display_name }}</span>
+        </td>
+        <td>{{ m.scenario }}</td>
+        <td>¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }}/M</td>
+        <td>¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}/M</td>
+        <td>{{ m.context_window }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有模型，先运行 <code>python -m app.seed</code>。</p>
+  {% endif %}
+
+  <p class="muted" style="margin-top: 22px;">
+    还没有 Key？<a href="/register">注册</a>后到 <a href="/console/keys">API Key</a> 页面创建。
+  </p>
+</div>
+{% endblock %}

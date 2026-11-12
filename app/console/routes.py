@@ -8,13 +8,21 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import ApiKey, Project, User, utcnow
+from ..models import ApiKey, Model, Project, User, utcnow
 from ..security import generate_api_key, hash_password, verify_password
 
 router = APIRouter()
 templates = Jinja2Templates(
     directory=str(Path(__file__).resolve().parent.parent / "templates")
 )
+
+
+@router.get("/", response_class=HTMLResponse)
+def catalog(request: Request, db: Session = Depends(get_db)):
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
+    return templates.TemplateResponse(request, "index.html", {"models": models})
 
 
 @router.get("/register", response_class=HTMLResponse)
