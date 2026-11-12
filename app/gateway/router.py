@@ -8,6 +8,7 @@ from ..models import Model
 from ..rate_limit import limiter
 from ..schemas import OpenAIError
 from .metering import extract_usage, record_usage
+from .quota import month_spend_micros
 from .upstream import forward_chat_nonstream
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
@@ -65,12 +66,38 @@ async def chat_completions(
             headers={"Retry-After": str(limit_result.reset_after_seconds)},
         )
 
+    tpm_key = f"tpm:{ctx.api_key.id}"
+    tpm_result = limiter.check(tpm_key, ctx.api_key.tpm_limit, 60)
+    if not tpm_result.allowed:
+        raise OpenAIError(
+            message=(
+                f"Token 配额已超限，请在 {tpm_result.reset_after_seconds} "
+                "秒后重试。"
+            ),
+            code="rate_limit_exceeded",
+            status_code=429,
+            headers={"Retry-After": str(tpm_result.reset_after_seconds)},
+        )
+
+    if month_spend_micros(db, ctx.project.id) >= ctx.project.credit_limit_micros:
+        raise OpenAIError(
+            message="本月额度已用完，请下月再试或联系管理员提高额度。",
+            code="insufficient_quota",
+            status_code=402,
+        )
+
     result = await forward_chat_nonstream(db, model_name, payload)
 
     model = db.scalar(select(Model).where(Model.public_name == model_name))
     if model is not None:
         if result.ok:
             input_tokens, output_tokens = extract_usage(result.body)
+            limiter.consume(
+                tpm_key,
+                input_tokens + output_tokens,
+                ctx.api_key.tpm_limit,
+                60,
+            )
             record_usage(
                 db,
                 ctx,
