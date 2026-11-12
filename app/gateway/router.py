@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import ApiKeyContext, get_api_key_context
 from ..models import Model
+from ..rate_limit import limiter
 from ..schemas import OpenAIError
 from .metering import extract_usage, record_usage
 from .upstream import forward_chat_nonstream
@@ -48,6 +49,20 @@ async def chat_completions(
             message="请求体缺少 model 字段。",
             code="invalid_request_error",
             status_code=400,
+        )
+
+    limit_result = limiter.consume(
+        f"rpm:{ctx.api_key.id}", 1, ctx.api_key.rpm_limit, 60
+    )
+    if not limit_result.allowed:
+        raise OpenAIError(
+            message=(
+                f"请求过于频繁，请在 {limit_result.reset_after_seconds} "
+                "秒后重试。"
+            ),
+            code="rate_limit_exceeded",
+            status_code=429,
+            headers={"Retry-After": str(limit_result.reset_after_seconds)},
         )
 
     result = await forward_chat_nonstream(db, model_name, payload)

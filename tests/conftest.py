@@ -18,7 +18,9 @@ def _fresh_db():
     get_settings.cache_clear()
     import app.models  # noqa: F401  (register tables on Base.metadata)
     from app.db import Base, engine
+    from app.rate_limit import limiter
 
+    limiter.reset()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
