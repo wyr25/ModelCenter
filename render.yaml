@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: modelcenter
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      python -m app.seed &&
+      uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: GLM_API_KEY
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: REGISTRATION_CREDIT_MICROS
+        value: "1000000"

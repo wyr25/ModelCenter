@@ -30,14 +30,18 @@
 
 | 项目 | 结果 |
 |---|---|
-| 自动化测试 | 78 个，全绿 |
+| 自动化测试 | 104 个，全绿 |
 | 上游渠道 | 2 个（DeepSeek / GLM） |
 | 对外模型 | 2 个（`mc-fast` / `mc-reason`） |
+| 下游协议 | Chat Completions / Responses / Claude Messages（非流式）/ DashScope 原生（非流式） |
+| 三级额度 | 渠道池 / 模型池 / 用户池均有自动化测试 |
 | 真实 DeepSeek 调用 | 7 输入 / 1 输出 token |
 | 单次成本 / 售价 | 22 微元 / 33 微元（毛利 11 微元） |
 | 真实故障切换 | 停用 DeepSeek → GLM，8 / 3 token，成本 0、售价 60 微元 |
+| 真实 Responses 调用 | 非流式 7 / 1 token；流式 8 个 SSE 事件，含 `response.completed` |
+| 真实 DashScope 原生调用 | 7 / 1 token，返回 `output.choices` |
 | RPM=1 连续请求 | 第 1 次 200，第 2 次 429，`Retry-After: 59` |
-| 账单一致性 | `summarize_month` 126 微元 = `usage_logs` 直接求和 126 微元 |
+| 账单一致性 | `summarize_month` 225 微元 = `usage_logs` 直接求和 225 微元（6 次请求） |
 | 同学试用 | pending |
 
 明细见 [test-log.md](test-log.md)。
@@ -65,8 +69,8 @@
 ### 3.4 环境差异
 
 - Python 3.14.2 比计划里的 3.11 新，依赖可用；如果某个 wheel 缺失，应回退 3.12。
-- 本机没有 Docker，Dockerfile/Compose 只做了静态检查；部署时需要在服务器上实际构建。
-- GLM Key 未配置，真实故障切换没有跑；自动化测试用假上游覆盖了逻辑。
+- 本机没有 Docker，Dockerfile/Compose 只做了静态检查；部署时需要在服务器或免费 PaaS 上实际构建。
+- GLM Key 已配置，真实故障切换已跑通（见 test-log：DeepSeek 停用后自动切 GLM）。
 
 ### 3.5 独立代码审查后的修复
 
@@ -91,6 +95,13 @@
 
 这次审查最大的收获：**测试全绿不代表没有漏洞**。例如 `include_usage=false` 的绕过路径，原有测试只发 `true`，根本没有覆盖；默认 `SECRET_KEY` 的问题也不会被功能测试发现。
 
+### 3.6 多协议与三级额度的“补课”
+
+- 现象：第一版计划为了 4 天收窄，明确写了“Responses 返回 501、国内原生接口选做、三级额度简化成两级”；但任务 PDF 把这三件事都列为“MVP 必须做”。两份文档冲突时，任务 PDF 是验收标准。
+- 处理：补了 `/v1/responses`（非流式 + 流式最小映射）、DashScope 原生非流式入口、模型池与渠道池额度、单价快照、按渠道/用户聚合和只读运营后台。
+- 验证：新增 `test_responses.py`（7 个）、`test_native.py`（7 个）、`test_quota_pools.py`（6 个）、`test_admin.py`（4 个），以及目录/明细展示上游路由的 2 个测试；测试从 78 增加到 104，全绿。
+- 教训：写计划时，“4 天不做”只能作为排期，不能覆盖任务书的“必须做”；范围裁剪要显式标出验收风险。
+
 ## 4. 哪些假设成立 / 不成立
 
 | 假设 | 结论 | 依据 |
@@ -106,15 +117,18 @@
 
 流程：
 
-1. 给同学一份 [python.md](tutorials/python.md)。
-2. 让他在自己的电脑上装 `openai`，用我们发的 Key 调一次 `mc-fast`。
+完整流程见 [tester-guide.md](tester-guide.md)。
+
+1. 给同学一份教程：A 用 [python.md](tutorials/python.md)，B 用 [node.md](tutorials/node.md)，
+   C 用 [coding-tools.md](tutorials/coding-tools.md)。
+2. 让他用自己的电脑注册、建 Key、按教程调一次 `mc-fast`；再试一次流式。
 3. 记录：谁、哪天、调用几次、失败几次、一句原话反馈。
 4. 如果失败，记录 `error.code`（401/402/429/502）。
 
 | 同学 | 日期 | 教程 | 调用次数 | 失败次数 | 反馈 |
 |---|---|---|---|---|---|
 | A | | python.md | | | |
-| B | | python.md | | | |
+| B | | node.md | | | |
 | C | | coding-tools.md | | | |
 
 > 不要为了简历好看编数字。没有测到的就写 pending。
@@ -123,16 +137,15 @@
 
 ### 6.1 项目一句话
 
-> 设计并实现 ModelCenter：一个面向学生开发者的 LLM API 聚合平台，聚合 DeepSeek 与智谱 GLM 两个上游，提供统一模型目录、项目级 API Key、OpenAI 兼容网关、限流分发、Token 计量与后付费账单。
+> 设计并实现 ModelCenter：一个面向学生开发者的 LLM API 聚合平台，聚合 DeepSeek 与智谱 GLM 两个上游，提供统一模型目录、项目级 API Key、Chat/Responses/Messages/百炼原生多协议网关、三级限流分发、Token 计量与后付费账单。
 
 ### 6.2 Bullet（可直接放简历）
 
-- 设计并实现多上游 LLM API 聚合网关：统一模型目录与 OpenAI 兼容 `/v1/chat/completions`，支持非流式与 SSE 流式调用。
-- 实现渠道路由与故障切换：按优先级选择上游，429/5xx/超时自动切备用渠道，连续 3 次失败熔断 60 秒。
-- 实现 Token 计量与账单：以响应 `usage` 为准，金额用整数微元，成本/售价分离，失败请求 0 元；月度账单按模型聚合并计算毛利。
-- 实现 Claude Messages 非流式映射：`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI 请求，响应映射回 Anthropic 结构，复用鉴权、限流、计量与账单。
-- 实现 RPM/TPM/项目额度三级防护；RPM=1 时第二次请求返回 429 + `Retry-After`。
-- 编写 78 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、Claude Messages 映射、控制台与账单。
+- 设计并实现多上游 LLM API 聚合网关：统一模型目录与 `/v1/chat/completions`（含 SSE 流式）、`/v1/responses`（含流式）、Claude Messages 非流式映射，以及百炼 DashScope 原生入口。
+- 实现渠道路由与故障切换：按优先级选择上游，429/5xx/超时自动切备用渠道，连续 3 次失败熔断 60 秒；渠道额度用完自动切备用。
+- 实现渠道池/模型池/用户池三级额度：月度额度 + RPM/TPM + 健康状态，超限返回 429/402 和 `Retry-After`。
+- 实现 Token 计量与账单：以响应 `usage` 为准，金额用整数微元，调用时快照单价/成本，成本与售价分离，失败请求 0 元；账单支持按模型、渠道、用户聚合并计算毛利。
+- 编写 104 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、三级限流、计量、流式、四种协议映射、控制台与账单。
 - 真实调用验证：DeepSeek 主链路 200，7/1 token，成本 22 微元、售价 33 微元；停用 DeepSeek 后自动切到 GLM，8/3 token；账单汇总与明细一致（126 = 126）。
 
 ### 6.3 待补数据（试用后填）

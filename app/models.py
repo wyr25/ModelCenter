@@ -72,8 +72,12 @@ class UpstreamChannel(Base):
     base_url: Mapped[str] = mapped_column(String(255))
     api_key_env: Mapped[str] = mapped_column(String(80))
     protocol: Mapped[str] = mapped_column(String(20), default="openai")
+    plan_type: Mapped[str] = mapped_column(
+        String(40), default="按量 API"
+    )
     rpm_limit: Mapped[int] = mapped_column(default=60)
     tpm_limit: Mapped[int] = mapped_column(default=100_000)
+    monthly_quota_micros: Mapped[int] = mapped_column(default=0)
     priority: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(String(20), default="active")
     failure_count: Mapped[int] = mapped_column(default=0)
@@ -96,9 +100,15 @@ class Model(Base):
     description: Mapped[str] = mapped_column(String(500), default="")
     scenario: Mapped[str] = mapped_column(String(255), default="")
     protocol: Mapped[str] = mapped_column(String(20), default="openai")
+    protocols: Mapped[str] = mapped_column(
+        String(120), default="chat,responses,messages,dashscope"
+    )
     input_price_micros_per_1m: Mapped[int] = mapped_column()
     output_price_micros_per_1m: Mapped[int] = mapped_column()
     context_window: Mapped[int] = mapped_column(default=0)
+    rpm_limit: Mapped[int] = mapped_column(default=60)
+    tpm_limit: Mapped[int] = mapped_column(default=100_000)
+    monthly_quota_micros: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
@@ -153,6 +163,10 @@ class UsageLog(Base):
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
     total_tokens: Mapped[int] = mapped_column(default=0)
+    input_price_micros_per_1m: Mapped[int] = mapped_column(default=0)
+    output_price_micros_per_1m: Mapped[int] = mapped_column(default=0)
+    input_cost_micros_per_1m: Mapped[int] = mapped_column(default=0)
+    output_cost_micros_per_1m: Mapped[int] = mapped_column(default=0)
     cost_micros: Mapped[int] = mapped_column(default=0)
     price_micros: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(String(20))

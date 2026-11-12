@@ -39,6 +39,7 @@ def seed(db: Session) -> None:
             base_url=settings.deepseek_base_url,
             api_key_env="DEEPSEEK_API_KEY",
             protocol="openai",
+            plan_type="按量 API",
             priority=0,
         )
         db.add(deepseek)
@@ -48,6 +49,7 @@ def seed(db: Session) -> None:
         deepseek.base_url = settings.deepseek_base_url
         deepseek.api_key_env = "DEEPSEEK_API_KEY"
         deepseek.protocol = "openai"
+        deepseek.plan_type = "按量 API"
         deepseek.priority = 0
 
     glm = db.scalar(select(UpstreamChannel).where(UpstreamChannel.name == "glm"))
@@ -58,6 +60,7 @@ def seed(db: Session) -> None:
             base_url=settings.glm_base_url,
             api_key_env="GLM_API_KEY",
             protocol="openai",
+            plan_type="Coding Plan",
             priority=1,
         )
         db.add(glm)
@@ -67,6 +70,7 @@ def seed(db: Session) -> None:
         glm.base_url = settings.glm_base_url
         glm.api_key_env = "GLM_API_KEY"
         glm.protocol = "openai"
+        glm.plan_type = "Coding Plan"
         glm.priority = 1
 
     fast = db.scalar(select(Model).where(Model.public_name == "mc-fast"))
@@ -77,9 +81,12 @@ def seed(db: Session) -> None:
             description="日常代码、对话和工具调用的默认选择。",
             scenario="代码补全、日常问答、轻量 Agent",
             protocol="openai",
+            protocols="chat,responses,messages,dashscope",
             input_price_micros_per_1m=3_000_000,
             output_price_micros_per_1m=12_000_000,
             context_window=64_000,
+            rpm_limit=120,
+            tpm_limit=200_000,
         )
         db.add(fast)
         db.flush()
@@ -88,9 +95,12 @@ def seed(db: Session) -> None:
         fast.description = "日常代码、对话和工具调用的默认选择。"
         fast.scenario = "代码补全、日常问答、轻量 Agent"
         fast.protocol = "openai"
+        fast.protocols = "chat,responses,messages,dashscope"
         fast.input_price_micros_per_1m = 3_000_000
         fast.output_price_micros_per_1m = 12_000_000
         fast.context_window = 64_000
+        fast.rpm_limit = 120
+        fast.tpm_limit = 200_000
 
     reason = db.scalar(select(Model).where(Model.public_name == "mc-reason"))
     if reason is None:
@@ -100,20 +110,26 @@ def seed(db: Session) -> None:
             description="复杂推理、长链路任务和难题拆解。",
             scenario="复杂推理、数学、长任务规划",
             protocol="openai",
+            protocols="chat,responses,messages,dashscope",
             input_price_micros_per_1m=6_000_000,
             output_price_micros_per_1m=24_000_000,
             context_window=64_000,
+            rpm_limit=60,
+            tpm_limit=120_000,
         )
         db.add(reason)
         db.flush()
     else:
         reason.display_name = "深度推理"
         reason.description = "复杂推理、长链路任务和难题拆解。"
-        reason.scenario = "复杂推理、数学、长任务规划"
+        reason.scenario="复杂推理、数学、长任务规划"
         reason.protocol = "openai"
+        reason.protocols = "chat,responses,messages,dashscope"
         reason.input_price_micros_per_1m = 6_000_000
         reason.output_price_micros_per_1m = 24_000_000
         reason.context_window = 64_000
+        reason.rpm_limit = 60
+        reason.tpm_limit = 120_000
 
     _ensure_route(db, fast, deepseek, "deepseek-chat", 0, 2_000_000, 8_000_000)
     _ensure_route(db, fast, glm, "glm-4-flash", 1, 0, 0)

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
     upstream_timeout_seconds: float = 60.0
     registration_credit_micros: int = 1_000_000
+    cookie_secure: bool = False
 
     @field_validator("secret_key")
     @classmethod

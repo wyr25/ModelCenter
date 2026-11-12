@@ -78,6 +78,33 @@ def logged_in(client, seeded_user):
 
 
 @pytest.fixture()
+def admin_user(db_session):
+    from app.models import User
+    from app.security import hash_password
+
+    user = User(
+        email="admin@x.com",
+        password_hash=hash_password("pw123456"),
+        display_name="admin",
+        role="admin",
+    )
+    db_session.add(user)
+    db_session.commit()
+    return user
+
+
+@pytest.fixture()
+def admin_logged_in(client, admin_user):
+    r = client.post(
+        "/login",
+        data={"email": "admin@x.com", "password": "pw123456"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    return client
+
+
+@pytest.fixture()
 def existing_key(db_session, user_project):
     from app.models import ApiKey
 

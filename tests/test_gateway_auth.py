@@ -31,7 +31,7 @@ def test_error_response_never_contains_plaintext_key(client):
     assert "mc_live_secret_value" not in r.text
 
 
-def test_unimplemented_protocols_return_501(client, api_key_headers):
+def test_responses_requires_model(client, api_key_headers):
     r = client.post("/v1/responses", headers=api_key_headers, json={})
-    assert r.status_code == 501
-    assert r.json()["error"]["code"] == "not_implemented"
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "invalid_request_error"

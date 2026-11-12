@@ -32,6 +32,7 @@
         <tr>
           <th>时间</th>
           <th>模型</th>
+          <th>实际调用</th>
           <th class="num">输入</th>
           <th class="num">输出</th>
           <th class="num">费用</th>
@@ -45,6 +46,9 @@
         <tr>
           <td class="muted" style="white-space: nowrap;">{{ log.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
           <td><span class="model-name">{{ log.model.public_name }}</span></td>
+          <td class="muted" style="font-size: 12px;">
+            {% if log.channel %}{{ log.channel.name }} / {{ log.upstream_model_name or "—" }}{% else %}—{% endif %}
+          </td>
           <td class="num">{{ log.input_tokens }}</td>
           <td class="num">{{ log.output_tokens }}</td>
           <td class="num">

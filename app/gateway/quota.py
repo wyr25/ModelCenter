@@ -20,3 +20,35 @@ def month_spend_micros(
         )
     )
     return int(spent or 0)
+
+
+def model_spend_micros(
+    db: Session, model_id: int, now: datetime | None = None
+) -> int:
+    """模型池本月已消耗的上游成本（微元）。"""
+    now = now or utcnow()
+    start, end = month_bounds(now)
+    spent = db.scalar(
+        select(func.coalesce(func.sum(UsageLog.cost_micros), 0)).where(
+            UsageLog.model_id == model_id,
+            UsageLog.created_at >= start,
+            UsageLog.created_at < end,
+        )
+    )
+    return int(spent or 0)
+
+
+def channel_spend_micros(
+    db: Session, channel_id: int, now: datetime | None = None
+) -> int:
+    """渠道池本月已消耗的上游成本（微元）。"""
+    now = now or utcnow()
+    start, end = month_bounds(now)
+    spent = db.scalar(
+        select(func.coalesce(func.sum(UsageLog.cost_micros), 0)).where(
+            UsageLog.channel_id == channel_id,
+            UsageLog.created_at >= start,
+            UsageLog.created_at < end,
+        )
+    )
+    return int(spent or 0)

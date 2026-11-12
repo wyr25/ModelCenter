@@ -84,6 +84,7 @@ def record_usage(
     latency_ms: int,
     error_code: str | None = None,
     error_message: str | None = None,
+    protocol: str | None = None,
 ) -> UsageLog:
     if status == "success" and route is not None:
         cost_micros, price_micros = compute_cost_and_price(
@@ -93,6 +94,22 @@ def record_usage(
         cost_micros, price_micros = 0, 0
 
     succeeded = status == "success"
+    input_price = (
+        model.input_price_micros_per_1m if succeeded else 0
+    )
+    output_price = (
+        model.output_price_micros_per_1m if succeeded else 0
+    )
+    input_cost = (
+        route.input_cost_micros_per_1m
+        if succeeded and route is not None
+        else 0
+    )
+    output_cost = (
+        route.output_cost_micros_per_1m
+        if succeeded and route is not None
+        else 0
+    )
     log = UsageLog(
         request_id=uuid.uuid4().hex,
         user_id=ctx.user.id,
@@ -100,11 +117,18 @@ def record_usage(
         api_key_id=ctx.api_key.id,
         model_id=model.id,
         channel_id=route.channel_id if route else None,
-        protocol=route.protocol if route else model.protocol,
+        protocol=(
+            protocol
+            or (route.protocol if route else model.protocol)
+        ),
         upstream_model_name=route.upstream_model if route else None,
         input_tokens=input_tokens if succeeded else 0,
         output_tokens=output_tokens if succeeded else 0,
         total_tokens=(input_tokens + output_tokens) if succeeded else 0,
+        input_price_micros_per_1m=input_price,
+        output_price_micros_per_1m=output_price,
+        input_cost_micros_per_1m=input_cost,
+        output_cost_micros_per_1m=output_cost,
         cost_micros=cost_micros,
         price_micros=price_micros,
         status=status,

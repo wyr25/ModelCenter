@@ -6,7 +6,13 @@
     <h1>控制台</h1>
     <p class="muted">你好，{{ user.display_name or user.email }}</p>
   </div>
-  <a class="button" href="/console/keys">创建 API Key</a>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    {% if user.role == "admin" %}
+    <a class="button secondary" href="/admin">运营后台</a>
+    {% endif %}
+    <a class="button secondary" href="/console/billing">本月账单</a>
+    <a class="button" href="/console/keys">创建 API Key</a>
+  </div>
 </div>
 
 <div class="panel">
@@ -74,6 +80,7 @@
         <tr>
           <th>时间</th>
           <th>模型</th>
+          <th>实际渠道</th>
           <th class="num">输入 / 输出</th>
           <th class="num">费用</th>
           <th>状态</th>
@@ -85,6 +92,9 @@
         <tr>
           <td class="muted" style="white-space: nowrap;">{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
           <td><span class="model-name">{{ log.model.public_name }}</span></td>
+          <td class="muted" style="font-size: 12px;">
+            {% if log.channel %}{{ log.channel.name }} / {{ log.upstream_model_name or "—" }}{% else %}—{% endif %}
+          </td>
           <td class="num">{{ log.input_tokens }} / {{ log.output_tokens }}</td>
           <td class="num">
             {% if log.price_micros %}¥{{ "%.6f"|format(log.price_micros / 1000000) }}{% else %}¥0.00{% endif %}

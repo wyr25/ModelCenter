@@ -39,12 +39,15 @@ def test_seed_does_not_use_default_admin_password(db_session):
     assert not verify_password("admin123456", admin.password_hash)
 
 
-def test_catalog_lists_public_models(client, db_session):
+def test_catalog_lists_public_models_and_upstream_routes(
+    client, db_session
+):
     seed(db_session)
 
     r = client.get("/")
     assert r.status_code == 200
     assert "mc-fast" in r.text
     assert "mc-reason" in r.text
-    assert "deepseek-chat" not in r.text
-    assert "glm-4-flash" not in r.text
+    # 对外名是稳定别名，但目录要告诉用户实际路由到哪个上游模型。
+    assert "deepseek-chat" in r.text
+    assert "glm-4-flash" in r.text

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Model, ModelRoute, UpstreamChannel, utcnow
 from ..rate_limit import limiter
+from .quota import channel_spend_micros
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,12 @@ def select_routes(db: Session, public_model: str) -> list[RouteCandidate]:
     for route, channel in rows:
         if _is_disabled(channel, now):
             continue
+        if (
+            channel.monthly_quota_micros > 0
+            and channel_spend_micros(db, channel.id, now)
+            >= channel.monthly_quota_micros
+        ):
+            continue
         routes.append(
             RouteCandidate(
                 route_id=route.id,
@@ -100,6 +107,18 @@ def select_routes(db: Session, public_model: str) -> list[RouteCandidate]:
             )
         )
     return routes
+
+
+def _model_exists(db: Session, public_model: str) -> bool:
+    return (
+        db.scalar(
+            select(Model.id).where(
+                Model.public_name == public_model,
+                Model.status == "active",
+            )
+        )
+        is not None
+    )
 
 
 def resolve_upstream_key(env_name: str) -> str:
@@ -159,6 +178,16 @@ async def forward_chat_nonstream(
 ) -> UpstreamResult:
     routes = select_routes(db, public_model)
     if not routes:
+        if _model_exists(db, public_model):
+            return UpstreamResult(
+                ok=False,
+                status_code=502,
+                body=None,
+                route=None,
+                latency_ms=0,
+                error_code="upstream_unavailable",
+                error_message="所有上游渠道均不可用或额度已用完",
+            )
         return UpstreamResult(
             ok=False,
             status_code=404,
@@ -256,11 +285,18 @@ async def stream_with_failover(
 ) -> AsyncIterator[StreamEvent]:
     routes = select_routes(db, public_model)
     if not routes:
-        yield StreamEvent(
-            error_code="model_not_found",
-            error_message=f"模型 {public_model} 不存在或不可用",
-            done=True,
-        )
+        if _model_exists(db, public_model):
+            yield StreamEvent(
+                error_code="upstream_unavailable",
+                error_message="所有上游渠道均不可用或额度已用完",
+                done=True,
+            )
+        else:
+            yield StreamEvent(
+                error_code="model_not_found",
+                error_message=f"模型 {public_model} 不存在或不可用",
+                done=True,
+            )
         return
 
     settings = get_settings()

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}本月账单 · ModelCenter{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>本月账单</h1>
+    <p class="muted">{{ summary.month }} · 按实际调用统计</p>
+  </div>
+  <a class="button secondary" href="/console">返回控制台</a>
+</div>
+
+<div class="panel">
+  <form method="get" action="/console/billing" class="filters">
+    <div class="field">
+      <label for="month">月份</label>
+      <input id="month" type="month" name="month" value="{{ selected_month }}">
+    </div>
+    <button class="secondary" type="submit">查看</button>
+  </form>
+
+  <div class="metrics">
+    <div class="metric">
+      <span class="label">请求数</span>
+      <span class="value">{{ summary.requests }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">输入 Token</span>
+      <span class="value">{{ summary.input_tokens }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">输出 Token</span>
+      <span class="value">{{ summary.output_tokens }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">应收</span>
+      <span class="value">¥{{ "%.6f"|format(summary.price_micros / 1000000) }}</span>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <h2>按模型</h2>
+    <span class="muted">可下钻到用量明细</span>
+  </div>
+  {% if summary.by_model %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>模型</th>
+          <th class="num">请求</th>
+          <th class="num">输入 / 输出</th>
+          {% if user.role == "admin" %}
+          <th class="num">成本</th>
+          <th class="num">应收</th>
+          <th class="num">毛利</th>
+          {% else %}
+          <th class="num">应收</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.by_model %}
+        <tr>
+          <td><span class="model-name">{{ row.model }}</span></td>
+          <td class="num">{{ row.requests }}</td>
+          <td class="num">{{ row.input_tokens }} / {{ row.output_tokens }}</td>
+          {% if user.role == "admin" %}
+          <td class="num">¥{{ "%.6f"|format(row.cost_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.price_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.gross_margin_micros / 1000000) }}</td>
+          {% else %}
+          <td class="num">¥{{ "%.6f"|format(row.price_micros / 1000000) }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-top: 14px;">
+    逐条记录见 <a href="/console/usage">用量明细</a>。
+  </p>
+  {% else %}
+  <div class="empty">这个月还没有调用记录。</div>
+  {% endif %}
+</div>
+{% endblock %}

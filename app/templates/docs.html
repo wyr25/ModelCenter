@@ -59,16 +59,38 @@ Model:    mc-fast</code></pre>
     <code>ANTHROPIC_AUTH_TOKEN=mc_live_xxx</code>。
   </p>
 
-  <h2>5. 错误码</h2>
+  <h2>5. OpenAI Responses</h2>
+  <pre><code>from openai import OpenAI
+
+client = OpenAI(api_key="mc_live_xxx", base_url="http://127.0.0.1:8000/v1")
+
+resp = client.responses.create(model="mc-fast", input="只回复 ok")
+print(resp.output_text)</code></pre>
+  <p class="muted">
+    也支持 <code>stream=True</code>；当前是纯文本最小映射，工具调用会返回 400。
+  </p>
+
+  <h2>6. 百炼原生入口</h2>
+  <pre><code>curl http://127.0.0.1:8000/api/v1/services/aigc/text-generation/generation \
+  -H "Authorization: Bearer mc_live_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mc-fast",
+    "input": {"messages": [{"role": "user", "content": "只回复 ok"}]},
+    "parameters": {"result_format": "message"}
+  }'</code></pre>
+  <p class="muted">返回 DashScope 形态的 <code>output.choices</code> 和 <code>usage</code>；当前只支持非流式。</p>
+
+  <h2>7. 错误码</h2>
   <div class="table-wrap">
     <table>
       <thead><tr><th>HTTP</th><th>code</th><th>含义</th></tr></thead>
       <tbody>
         <tr><td>401</td><td><code>invalid_api_key</code></td><td>Key 缺失、无效或已吊销</td></tr>
-        <tr><td>402</td><td><code>insufficient_quota</code></td><td>本月项目额度用完</td></tr>
-        <tr><td>429</td><td><code>rate_limit_exceeded</code></td><td>RPM/TPM 超限，看 <code>Retry-After</code></td></tr>
+        <tr><td>402</td><td><code>insufficient_quota</code></td><td>项目或模型本月额度用完</td></tr>
+        <tr><td>429</td><td><code>rate_limit_exceeded</code></td><td>用户/模型 RPM/TPM 超限，看 <code>Retry-After</code></td></tr>
         <tr><td>404</td><td><code>model_not_found</code></td><td>模型名不在目录里</td></tr>
-        <tr><td>502</td><td><code>upstream_unavailable</code></td><td>所有上游渠道均不可用</td></tr>
+        <tr><td>502</td><td><code>upstream_unavailable</code></td><td>所有上游渠道均不可用或额度用完</td></tr>
       </tbody>
     </table>
   </div>

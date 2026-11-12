@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}运营后台 · ModelCenter{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>运营后台</h1>
+    <p class="muted">{{ month }} · 渠道池 / 模型池 / 用户池</p>
+  </div>
+  <a class="button secondary" href="/console">返回控制台</a>
+</div>
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>渠道池</h2>
+    <span class="muted">{{ channel_rows|length }} 个渠道</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>渠道</th>
+          <th>套餐类型</th>
+          <th>协议</th>
+          <th class="num">RPM / TPM</th>
+          <th class="num">本月成本</th>
+          <th class="num">月度额度</th>
+          <th class="num">剩余</th>
+          <th>状态</th>
+          <th class="num">连续失败</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in channel_rows %}
+        {% set c = row.channel %}
+        <tr>
+          <td>
+            <span class="model-name">{{ c.name }}</span>
+            <div class="muted" style="font-size: 12px;">{{ c.provider }}</div>
+          </td>
+          <td>{{ c.plan_type }}</td>
+          <td>{{ c.protocol }}</td>
+          <td class="num">{{ c.rpm_limit }} / {{ "{:,}".format(c.tpm_limit) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.used_micros / 1000000) }}</td>
+          <td class="num">
+            {% if c.monthly_quota_micros %}¥{{ "%.2f"|format(c.monthly_quota_micros / 1000000) }}{% else %}不限{% endif %}
+          </td>
+          <td class="num">
+            {% if row.remaining_micros is none %}—{% else %}¥{{ "%.6f"|format(row.remaining_micros / 1000000) }}{% endif %}
+          </td>
+          <td>
+            {% if c.status == "active" %}
+            <span class="pill ok">启用</span>
+            {% else %}
+            <span class="pill err">停用</span>
+            {% endif %}
+          </td>
+          <td class="num">{{ c.failure_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>模型池</h2>
+    <span class="muted">{{ model_rows|length }} 个对外模型</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>模型</th>
+          <th>支持协议</th>
+          <th class="num">RPM / TPM</th>
+          <th class="num">本月成本</th>
+          <th class="num">月度额度</th>
+          <th class="num">剩余</th>
+          <th class="num">输入 / 输出价</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in model_rows %}
+        {% set m = row.model %}
+        <tr>
+          <td><span class="model-name">{{ m.public_name }}</span></td>
+          <td>{{ m.protocols }}</td>
+          <td class="num">{{ m.rpm_limit }} / {{ "{:,}".format(m.tpm_limit) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.used_micros / 1000000) }}</td>
+          <td class="num">
+            {% if m.monthly_quota_micros %}¥{{ "%.2f"|format(m.monthly_quota_micros / 1000000) }}{% else %}不限{% endif %}
+          </td>
+          <td class="num">
+            {% if row.remaining_micros is none %}—{% else %}¥{{ "%.6f"|format(row.remaining_micros / 1000000) }}{% endif %}
+          </td>
+          <td class="num">
+            ¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }} /
+            ¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>本月账单</h2>
+    <span class="muted">成本 / 应收 / 毛利</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>按模型</th>
+          <th class="num">请求</th>
+          <th class="num">输入 / 输出</th>
+          <th class="num">成本</th>
+          <th class="num">应收</th>
+          <th class="num">毛利</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.by_model %}
+        <tr>
+          <td><span class="model-name">{{ row.model }}</span></td>
+          <td class="num">{{ row.requests }}</td>
+          <td class="num">{{ row.input_tokens }} / {{ row.output_tokens }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.cost_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.price_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.gross_margin_micros / 1000000) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-wrap" style="margin-top: 16px;">
+    <table>
+      <thead>
+        <tr>
+          <th>按来源</th>
+          <th class="num">请求</th>
+          <th class="num">输入 / 输出</th>
+          <th class="num">成本</th>
+          <th class="num">应收</th>
+          <th class="num">毛利</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.by_channel %}
+        <tr>
+          <td><span class="model-name">{{ row.channel }}</span></td>
+          <td class="num">{{ row.requests }}</td>
+          <td class="num">{{ row.input_tokens }} / {{ row.output_tokens }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.cost_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.price_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.gross_margin_micros / 1000000) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>按用户</h2>
+    <span class="muted">{{ by_user|length }} 位用户</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>用户</th>
+          <th class="num">请求</th>
+          <th class="num">输入 / 输出</th>
+          <th class="num">成本</th>
+          <th class="num">应收</th>
+          <th class="num">毛利</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in by_user %}
+        <tr>
+          <td>{{ row.user }}</td>
+          <td class="num">{{ row.requests }}</td>
+          <td class="num">{{ row.input_tokens }} / {{ row.output_tokens }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.cost_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.price_micros / 1000000) }}</td>
+          <td class="num">¥{{ "%.6f"|format(row.gross_margin_micros / 1000000) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>异常调用</h2>
+    <span class="muted">最近 20 条</span>
+  </div>
+  {% if recent_errors %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>模型</th>
+          <th>渠道</th>
+          <th>错误码</th>
+          <th>请求 ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_errors %}
+        <tr>
+          <td class="muted" style="white-space: nowrap;">{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
+          <td>{{ log.model.public_name }}</td>
+          <td>{{ log.channel.name if log.channel else "未归属" }}</td>
+          <td><code>{{ log.error_code }}</code></td>
+          <td class="req">{{ log.request_id }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">没有异常调用。</div>
+  {% endif %}
+</div>
+{% endblock %}

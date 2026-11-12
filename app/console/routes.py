@@ -6,11 +6,21 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from ..billing import summarize_month
+from ..billing import summarize_month, summarize_month_by_user
 from ..config import get_settings
 from ..db import get_db
-from ..deps import get_current_user
-from ..models import ApiKey, Model, Project, UsageLog, User, utcnow
+from ..deps import get_current_user, require_admin
+from ..gateway.quota import channel_spend_micros, model_spend_micros
+from ..models import (
+    ApiKey,
+    Model,
+    ModelRoute,
+    Project,
+    UpstreamChannel,
+    UsageLog,
+    User,
+    utcnow,
+)
 from ..time_utils import month_bounds
 from ..security import generate_api_key, hash_password, verify_password
 
@@ -23,8 +33,13 @@ templates = Jinja2Templates(
 @router.get("/", response_class=HTMLResponse)
 def catalog(request: Request, db: Session = Depends(get_db)):
     models = db.scalars(
-        select(Model).where(Model.status == "active").order_by(Model.id)
-    ).all()
+        select(Model)
+        .options(
+            joinedload(Model.routes).joinedload(ModelRoute.channel)
+        )
+        .where(Model.status == "active")
+        .order_by(Model.id)
+    ).unique().all()
     return templates.TemplateResponse(request, "index.html", {"models": models})
 
 
@@ -142,7 +157,10 @@ def console_home(
     }
     recent = db.scalars(
         select(UsageLog)
-        .options(joinedload(UsageLog.model))
+        .options(
+            joinedload(UsageLog.model),
+            joinedload(UsageLog.channel),
+        )
         .where(UsageLog.user_id == user.id)
         .order_by(UsageLog.id.desc())
         .limit(10)
@@ -171,7 +189,10 @@ def usage_page(
     page_size = 50
     stmt = (
         select(UsageLog)
-        .options(joinedload(UsageLog.model))
+        .options(
+            joinedload(UsageLog.model),
+            joinedload(UsageLog.channel),
+        )
         .where(UsageLog.user_id == user.id)
     )
     if model:
@@ -201,6 +222,47 @@ def usage_page(
             "page": page,
             "total_pages": total_pages,
             "total": total,
+        },
+    )
+
+
+@router.get("/console/billing", response_class=HTMLResponse)
+def billing_page(
+    request: Request,
+    month: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = utcnow()
+    if month:
+        try:
+            year_str, month_str = month.split("-", 1)
+            year, month_num = int(year_str), int(month_str)
+            if not 1 <= month_num <= 12:
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise HTTPException(
+                status_code=400, detail="month must be YYYY-MM"
+            )
+    else:
+        year, month_num = now.year, now.month
+
+    projects = _user_projects(db, user)
+    project = projects[0] if projects else None
+    summary = summarize_month(
+        db,
+        project.id if project is not None else None,
+        year,
+        month_num,
+    )
+    return templates.TemplateResponse(
+        request,
+        "billing.html",
+        {
+            "user": user,
+            "projects": projects,
+            "summary": summary,
+            "selected_month": f"{year:04d}-{month_num:02d}",
         },
     )
 
@@ -278,10 +340,90 @@ def console_models(
     db: Session = Depends(get_db),
 ):
     models = db.scalars(
-        select(Model).where(Model.status == "active").order_by(Model.id)
-    ).all()
+        select(Model)
+        .options(
+            joinedload(Model.routes).joinedload(ModelRoute.channel)
+        )
+        .where(Model.status == "active")
+        .order_by(Model.id)
+    ).unique().all()
     return templates.TemplateResponse(
         request, "index.html", {"models": models, "user": user}
+    )
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_dashboard(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_admin(user)
+    now = utcnow()
+    summary = summarize_month(db, None, now.year, now.month)
+    by_user = summarize_month_by_user(db, now.year, now.month)
+
+    channels = db.scalars(
+        select(UpstreamChannel).order_by(
+            UpstreamChannel.priority, UpstreamChannel.id
+        )
+    ).all()
+    channel_rows = []
+    for channel in channels:
+        used = channel_spend_micros(db, channel.id, now)
+        remaining = (
+            max(channel.monthly_quota_micros - used, 0)
+            if channel.monthly_quota_micros
+            else None
+        )
+        channel_rows.append(
+            {
+                "channel": channel,
+                "used_micros": used,
+                "remaining_micros": remaining,
+            }
+        )
+
+    models = db.scalars(select(Model).order_by(Model.id)).all()
+    model_rows = []
+    for model in models:
+        used = model_spend_micros(db, model.id, now)
+        remaining = (
+            max(model.monthly_quota_micros - used, 0)
+            if model.monthly_quota_micros
+            else None
+        )
+        model_rows.append(
+            {
+                "model": model,
+                "used_micros": used,
+                "remaining_micros": remaining,
+            }
+        )
+
+    recent_errors = db.scalars(
+        select(UsageLog)
+        .options(
+            joinedload(UsageLog.model),
+            joinedload(UsageLog.channel),
+        )
+        .where(UsageLog.status == "error")
+        .order_by(UsageLog.id.desc())
+        .limit(20)
+    ).all()
+
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "user": user,
+            "month": summary["month"],
+            "channel_rows": channel_rows,
+            "model_rows": model_rows,
+            "summary": summary,
+            "by_user": by_user,
+            "recent_errors": recent_errors,
+        },
     )
 
 

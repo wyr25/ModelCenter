@@ -1,6 +1,13 @@
 from sqlalchemy import select
 
-from app.models import ApiKey, Model, Project, UsageLog, User
+from app.models import (
+    ApiKey,
+    Model,
+    Project,
+    UpstreamChannel,
+    UsageLog,
+    User,
+)
 from app.seed import seed
 
 
@@ -118,3 +125,40 @@ def test_usage_page_hides_other_users_logs(
     assert r.status_code == 200
     assert "req-own-0001" in r.text
     assert "req-other-0002" not in r.text
+
+
+def test_catalog_shows_public_alias_and_upstream(client, db_session):
+    seed(db_session)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "mc-fast" in r.text
+    assert "deepseek-chat" in r.text
+    assert "glm-4-flash" in r.text
+    assert "实际" in r.text
+
+
+def test_usage_page_shows_actual_channel_and_model(
+    client, logged_in, seeded_user, user_project, db_session
+):
+    seed(db_session)
+    model = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-fast")
+    )
+    channel = db_session.scalar(
+        select(UpstreamChannel).where(UpstreamChannel.name == "deepseek")
+    )
+    key = _make_key(db_session, user_project, "own")
+    log = _make_log(
+        db_session, seeded_user, user_project, key, model, "req-channel-1"
+    )
+    log.channel_id = channel.id
+    log.upstream_model_name = "deepseek-chat"
+    db_session.commit()
+
+    r = client.get("/console/usage")
+    assert r.status_code == 200
+    assert "deepseek / deepseek-chat" in r.text
+
+    r = client.get("/console")
+    assert r.status_code == 200
+    assert "deepseek / deepseek-chat" in r.text

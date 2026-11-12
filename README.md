@@ -8,7 +8,9 @@ ModelCenter 是一个 LLM API 聚合平台 MVP：
 
 - **上游**：接入 DeepSeek、智谱 GLM 两个渠道，记录模型、成本、限速和健康状态。
 - **平台**：统一模型目录、项目/API Key、RPM/TPM/额度限流、429/超时自动切换。
-- **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式）+ Claude Messages 非流式映射，按 token 计量并生成月度账单。
+- **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式）、`/v1/responses`（含流式）、
+  Claude Messages 非流式文本映射，以及阿里云百炼 DashScope 原生非流式入口；
+  按 token 计量并生成月度账单。
 
 一句话链路：
 
@@ -84,12 +86,16 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 ## 模型
 
-| 对外模型 | 适用场景 | 输入价 | 输出价 | 上游路由 |
-|---|---|---|---|---|
-| `mc-fast` | 日常问答、代码补全、轻量 Agent | ¥3/M | ¥12/M | DeepSeek `deepseek-chat`（主）/ GLM `glm-4-flash`（备） |
-| `mc-reason` | 复杂推理、数学、长任务 | ¥6/M | ¥24/M | DeepSeek `deepseek-reasoner` |
+| 对外模型 | 适用场景 | 支持协议 | 限速 | 输入价 | 输出价 | 上游路由 |
+|---|---|---|---|---|---|---|
+| `mc-fast` | 日常问答、代码补全、轻量 Agent | chat / responses / messages / dashscope | 120 RPM / 200k TPM | ¥3/M | ¥12/M | DeepSeek `deepseek-chat`（主）/ GLM `glm-4-flash`（备） |
+| `mc-reason` | 复杂推理、数学、长任务 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥6/M | ¥24/M | DeepSeek `deepseek-reasoner` |
 
 价格是演示值，可在 [app/seed.py](app/seed.py) 调整。
+
+`mc-fast` / `mc-reason` 是对外档位别名（mc = ModelCenter），不是上游厂商名；
+具体上游由 `model_routes` 决定，故障切换时可能变化。目录页和用量明细会显示
+实际渠道与上游模型名。
 
 ## 环境变量
 
@@ -116,18 +122,24 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 - 上游渠道：2 个（DeepSeek / GLM）
 - 对外模型：2 个（`mc-fast` / `mc-reason`）
-- 自动化测试：78 个
+- 下游协议：4 种（Chat Completions / Responses / Claude Messages / DashScope 原生）
+- 自动化测试：104 个
 - 真实 DeepSeek 调用：7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
 - 真实故障切换：停用 DeepSeek 后自动切到 GLM，8 / 3 token，成本 0、售价 60 微元
+- 真实 Responses：非流式 7/1 token；流式 8 个 SSE 事件，含 `response.completed`
+- 真实 DashScope 原生：7/1 token，返回 `output.choices`
 - RPM=1：第二次请求 429，`Retry-After: 59`
-- 账单一致性：`summarize_month` 126 微元 = `usage_logs` 直接求和 126 微元
-- 同学试用：pending
+- 账单一致性：`summarize_month` 225 微元 = `usage_logs` 直接求和 225 微元（6 次请求）
+- 公网部署：pending（部署说明见 [docs/deployment.md](docs/deployment.md)）
+- 同学试用：pending（试用指南见 [docs/tester-guide.md](docs/tester-guide.md)）
 
 明细见 [docs/test-log.md](docs/test-log.md)，复盘见 [docs/retrospective.md](docs/retrospective.md)，PRD 见 [docs/prd.md](docs/prd.md)。
 
 ## 限制（MVP 有意收窄）
 
-- `/v1/responses` 返回 501；`/v1/messages` 已支持非流式纯文本映射，流式/工具调用待补。
+- `/v1/responses` 与 DashScope 原生入口目前只做纯文本映射；工具调用、图片、
+  原生接口的流式待补。
+- `/v1/messages` 已支持非流式纯文本映射，流式/工具调用待补。
 - 限流是进程内固定窗口，多实例部署需换 Redis。
 - SQLite 适合单机 MVP；生产建议 PostgreSQL。
 - 未做充值/支付，额度是项目级 credit limit。
@@ -142,6 +154,9 @@ pytest -v
 测试覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、控制台和账单。
 
 ## 部署
+
+三种方案（老师指定的服务器 / Render + Neon 免费 PaaS / 临时隧道）见
+[docs/deployment.md](docs/deployment.md)。
 
 ### Docker Compose
 
@@ -171,13 +186,16 @@ app/
   security.py       bcrypt + API Key 生成/哈希
   deps.py           会话用户 + API Key 鉴权
   rate_limit.py     固定窗口限流
-  billing.py        月度账单聚合
+  billing.py        月度账单聚合（按模型 / 渠道 / 用户）
+  migrations.py     轻量级加法迁移（新增列）
   seed.py           幂等种子数据
   gateway/
-    router.py       /v1/models, /v1/chat/completions
+    router.py       /v1/models, /v1/chat/completions, /v1/responses, /v1/messages
+    native.py       /api/v1/services/aigc/text-generation/generation
     upstream.py     路由选择、转发、failover、stream
-    metering.py     usage 解析、成本/售价、usage_logs
-    quota.py        本月消费
+    metering.py     usage 解析、成本/售价快照、usage_logs
+    protocols.py    Responses / Claude Messages / DashScope 适配
+    quota.py        项目 / 模型 / 渠道本月消费
   console/          注册/登录/控制台/Key/用量/账单
   templates/        Jinja2 页面
 tests/              自动化测试
@@ -187,8 +205,9 @@ docs/tutorials/     接入教程
 ## Roadmap
 
 - [x] Claude Messages 非流式最小映射（`/v1/messages`）
-- [ ] Claude Messages 流式与工具调用
-- [ ] OpenAI Responses API
+- [x] OpenAI Responses API（`/v1/responses`，含流式，纯文本）
+- [x] 百炼 DashScope 原生非流式入口
+- [ ] Claude Messages / DashScope 原生流式与工具调用
 - [ ] Redis 限流 + 多实例
 - [ ] 管理后台（渠道/模型/路由 CRUD）
 - [ ] 真实支付与充值

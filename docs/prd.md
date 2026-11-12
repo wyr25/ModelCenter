@@ -31,19 +31,24 @@
 - 统一模型目录：`mc-fast`、`mc-reason`，内部映射到上游真实模型名。
 - 注册/登录、项目、API Key（SHA-256 哈希、创建时显示一次、可吊销）。
 - OpenAI 兼容 `/v1/chat/completions`，支持非流式与流式（SSE）。
+- OpenAI Responses `/v1/responses`，支持非流式与流式的最小文本映射。
 - Claude Messages 非流式纯文本映射（`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI）。
-- Token 计量：输入/输出 Token、上游成本、用户售价、请求级明细。
-- RPM/TPM/项目额度三级防护。
-- 429/5xx/超时故障切换 + 连续失败熔断。
-- 控制台：模型目录、Key 管理、用量明细、月度账单。
-- 三份接入教程 + Docker 部署。
+- 阿里云百炼 DashScope 原生非流式入口（`/api/v1/services/aigc/text-generation/generation`）。
+- Token 计量：输入/输出 Token、上游成本、用户售价、单价快照、请求级明细；
+  支持按模型、渠道、用户聚合。
+- 三级额度：渠道池（月度额度 + RPM/TPM + 健康状态）、模型池（月度额度 + RPM/TPM）、
+  用户池（Key RPM/TPM + 项目月额度）。
+- 429/5xx/超时故障切换 + 连续失败熔断；渠道额度用完自动切备用渠道。
+- 控制台：模型目录（协议/限速/示例）、Key 管理、用量明细、月度账单、运营后台。
+- 三份接入教程 + Docker / 免费 PaaS 部署说明。
 
 ### 不做（有意收窄）
 
-- OpenAI Responses 全量；Claude Messages 只做非流式文本映射，流式/工具调用待补。
+- OpenAI Responses 全量（工具调用、多模态、内置工具不做）；当前只做纯文本最小映射。
+- Claude Messages / DashScope 原生流式与工具调用。
 - 真实支付/充值（额度是项目级 credit limit）。
 - 多实例 Redis 限流（当前是进程内固定窗口）。
-- 管理后台 CRUD（用 seed 脚本配置渠道/模型/路由）。
+- 管理后台写操作（渠道/模型/路由 CRUD 仍用 seed 脚本；后台只读）。
 - 精美前端（Jinja2 服务端渲染）。
 
 ## 5. 用户旅程
@@ -74,7 +79,8 @@
   → 调整额度、停用渠道或切换优先级
 ```
 
-MVP 用 `python -m app.seed` 完成配置；管理后台是后续版本。
+MVP 用 `python -m app.seed` 完成配置；`/admin` 提供只读运营视图
+（渠道池、模型池、按模型/渠道/用户账单、异常调用），写操作仍是后续版本。
 
 ## 7. 核心指标
 
@@ -156,9 +162,12 @@ MVP 用 `python -m app.seed` 完成配置；管理后台是后续版本。
 
 ## 12. 验收标准
 
-- 自动化测试全绿（当前 78 个）。
+- 自动化测试全绿（当前 104 个）。
 - 真实 DeepSeek 调用成功，响应模型名改写为 `mc-fast`，usage 落库。
 - 停用 DeepSeek 后自动切到 GLM，渠道归属和计量正确。
-- RPM=1 时第二次请求返回 429 + `Retry-After`。
-- 月度账单汇总与 `usage_logs` 直接求和一致。
+- 渠道额度用完时自动切备用渠道；全部用完返回 502 `upstream_unavailable`。
+- 模型池 RPM=1 时第二次请求返回 429 + `Retry-After`；模型月度额度用完返回 402。
+- `/v1/responses` 非流式与流式都能返回 Responses 形态，并落 usage。
+- DashScope 原生入口返回 `output.choices` 形态，并落 usage。
+- 月度账单汇总与 `usage_logs` 直接求和一致；按模型/渠道/用户聚合可用。
 - 具体记录见 [test-log.md](test-log.md)。

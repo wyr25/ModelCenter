@@ -150,7 +150,69 @@ def main() -> None:
         key.rpm_limit = 60
         db.commit()
 
-    print("\n[4] billing consistency")
+    print("\n[4] /v1/responses non-stream")
+    response = client.post(
+        "/v1/responses",
+        headers=headers,
+        json={
+            "model": "mc-fast",
+            "input": "只回复 ok",
+            "max_output_tokens": 8,
+        },
+    )
+    print("status:", response.status_code)
+    payload = response.json()
+    print("object:", payload.get("object"))
+    print("text:", payload.get("output", [{}])[0].get("content", [{}])[0].get("text"))
+    print("usage:", payload.get("usage"))
+
+    print("\n[5] /v1/responses stream")
+    with client.stream(
+        "POST",
+        "/v1/responses",
+        headers=headers,
+        json={
+            "model": "mc-fast",
+            "input": "只回复 ok",
+            "max_output_tokens": 8,
+            "stream": True,
+        },
+    ) as stream:
+        raw = b"".join(stream.iter_bytes())
+    print("status:", stream.status_code)
+    print(
+        "events:",
+        raw.count(b"event:"),
+        "completed:",
+        b"response.completed" in raw,
+    )
+
+    print("\n[6] DashScope native non-stream")
+    response = client.post(
+        "/api/v1/services/aigc/text-generation/generation",
+        headers=headers,
+        json={
+            "model": "mc-fast",
+            "input": {"messages": [{"role": "user", "content": "只回复 ok"}]},
+            "parameters": {
+                "result_format": "message",
+                "max_tokens": 8,
+            },
+        },
+    )
+    print("status:", response.status_code)
+    payload = response.json()
+    print(
+        "text:",
+        payload.get("output", {})
+        .get("choices", [{}])[0]
+        .get("message", {})
+        .get("content", [{}])[0]
+        .get("text"),
+    )
+    print("usage:", payload.get("usage"))
+
+    print("\n[7] billing consistency")
     with SessionLocal() as db:
         now = utcnow()
         summary = summarize_month(db, project_id, now.year, now.month)
