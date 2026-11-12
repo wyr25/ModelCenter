@@ -81,6 +81,39 @@ def test_stream_injects_include_usage(
     assert captured["stream_options"]["include_usage"] is True
 
 
+def test_stream_usage_split_across_chunks(
+    client, api_key_headers, db_session, monkeypatch
+):
+    seed(db_session)
+
+    async def fake_stream(db, public_model, payload):
+        route = select_routes(db, public_model)[0]
+        yield StreamEvent(
+            route=route, data=b'data: {"choices":[],"usage":'
+        )
+        yield StreamEvent(
+            route=route,
+            data=b'{"prompt_tokens":7,"completion_tokens":3}}\n\n',
+        )
+        yield StreamEvent(route=route, data=b"data: [DONE]\n\n", done=True)
+
+    monkeypatch.setattr(
+        "app.gateway.router.stream_with_failover", fake_stream
+    )
+
+    with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        headers=api_key_headers,
+        json={"model": "mc-fast", "messages": [], "stream": True},
+    ) as response:
+        b"".join(response.iter_bytes())
+
+    log = db_session.scalar(select(UsageLog))
+    assert log is not None
+    assert (log.input_tokens, log.output_tokens) == (7, 3)
+
+
 def test_stream_error_records_zero_price(
     client, api_key_headers, db_session, monkeypatch
 ):

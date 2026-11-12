@@ -167,6 +167,7 @@ def _streaming_response(
         error_message = None
         recorded = False
         started = time.perf_counter()
+        buffer = b""
 
         try:
             async for event in stream_with_failover(
@@ -176,9 +177,14 @@ def _streaming_response(
                     used_route = event.route
                 if event.data:
                     yield event.data
-                    input_tokens, output_tokens = parse_sse_usage(
-                        event.data, input_tokens, output_tokens
-                    )
+                    buffer += event.data
+                    while b"\n\n" in buffer:
+                        raw_event, buffer = buffer.split(b"\n\n", 1)
+                        input_tokens, output_tokens = parse_sse_usage(
+                            raw_event + b"\n\n",
+                            input_tokens,
+                            output_tokens,
+                        )
                 if event.error_code:
                     error_code = event.error_code
                     error_message = event.error_message
@@ -197,6 +203,10 @@ def _streaming_response(
                 if event.done:
                     break
         finally:
+            if buffer:
+                input_tokens, output_tokens = parse_sse_usage(
+                    buffer, input_tokens, output_tokens
+                )
             latency_ms = int((time.perf_counter() - started) * 1000)
             if used_route is not None and not recorded:
                 recorded = True
