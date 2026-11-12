@@ -1,0 +1,119 @@
+from sqlalchemy import select
+
+from app.models import ApiKey, Model, Project, UsageLog, User
+from app.seed import seed
+
+
+def _make_key(db, project, name):
+    key = ApiKey(
+        project_id=project.id,
+        name=name,
+        key_prefix=f"mc_live_{name[:4]}",
+        key_hash=(name * 64)[:64],
+    )
+    db.add(key)
+    db.commit()
+    return key
+
+
+def _make_log(db, user, project, key, model, request_id, price_micros=1_000):
+    log = UsageLog(
+        request_id=request_id,
+        user_id=user.id,
+        project_id=project.id,
+        api_key_id=key.id,
+        model_id=model.id,
+        protocol="openai",
+        input_tokens=10,
+        output_tokens=5,
+        total_tokens=15,
+        cost_micros=500,
+        price_micros=price_micros,
+        status="success",
+        http_status=200,
+        latency_ms=42,
+    )
+    db.add(log)
+    db.commit()
+    return log
+
+
+def _make_other_user_with_log(db, model, request_id):
+    other = User(email="other@x.com", password_hash="x")
+    db.add(other)
+    db.commit()
+    project = Project(user_id=other.id, name="other")
+    db.add(project)
+    db.commit()
+    key = _make_key(db, project, "other")
+    _make_log(db, other, project, key, model, request_id)
+    return other
+
+
+def test_console_pages_require_login(client):
+    for path in ["/console", "/console/usage", "/console/models"]:
+        r = client.get(path, follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"] == "/login"
+
+
+def test_console_shows_only_own_usage(
+    client, logged_in, seeded_user, user_project, db_session
+):
+    seed(db_session)
+    model = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-fast")
+    )
+    key = _make_key(db_session, user_project, "own")
+    _make_log(
+        db_session, seeded_user, user_project, key, model, "req-own-0001"
+    )
+    _make_other_user_with_log(db_session, model, "req-other-0002")
+
+    r = client.get("/console")
+    assert r.status_code == 200
+    assert "req-own-0001" in r.text
+    assert "req-other-0002" not in r.text
+
+
+def test_usage_page_filters_by_model(
+    client, logged_in, seeded_user, user_project, db_session
+):
+    seed(db_session)
+    fast = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-fast")
+    )
+    reason = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-reason")
+    )
+    key = _make_key(db_session, user_project, "own")
+    _make_log(
+        db_session, seeded_user, user_project, key, fast, "req-fast-0001"
+    )
+    _make_log(
+        db_session, seeded_user, user_project, key, reason, "req-reason-0002"
+    )
+
+    r = client.get("/console/usage?model=mc-fast")
+    assert r.status_code == 200
+    assert "req-fast-0001" in r.text
+    assert "req-reason-0002" not in r.text
+
+
+def test_usage_page_hides_other_users_logs(
+    client, logged_in, seeded_user, user_project, db_session
+):
+    seed(db_session)
+    model = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-fast")
+    )
+    key = _make_key(db_session, user_project, "own")
+    _make_log(
+        db_session, seeded_user, user_project, key, model, "req-own-0001"
+    )
+    _make_other_user_with_log(db_session, model, "req-other-0002")
+
+    r = client.get("/console/usage")
+    assert r.status_code == 200
+    assert "req-own-0001" in r.text
+    assert "req-other-0002" not in r.text

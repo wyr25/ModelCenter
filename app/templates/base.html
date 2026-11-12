@@ -74,7 +74,25 @@
       gap: 12px; align-items: end;
     }
     .ok { color: #5be0a0; }
-    @media (max-width: 640px) { .inline-form { grid-template-columns: 1fr; } }
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 12px; margin: 20px 0 8px;
+    }
+    .stat {
+      background: #0b1426; border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .stat strong { font-size: 22px; }
+    .req { font-size: 12px; word-break: break-all; }
+    .pager {
+      display: flex; gap: 16px; align-items: center;
+      justify-content: center; margin-top: 18px;
+    }
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .inline-form { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -82,6 +100,8 @@
     <div class="brand"><a href="/">ModelCenter</a></div>
     {% if request.session.get("user_id") %}
       <a href="/console">控制台</a>
+      <a href="/console/usage">用量</a>
+      <a href="/console/models">模型</a>
       <a href="/console/keys">API Key</a>
       <form method="post" action="/logout" style="margin:0;">
         <button class="ghost" type="submit">退出</button>

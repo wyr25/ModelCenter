@@ -3,12 +3,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import ApiKey, Model, Project, User, utcnow
+from ..models import ApiKey, Model, Project, UsageLog, User, utcnow
 from ..security import generate_api_key, hash_password, verify_password
 
 router = APIRouter()
@@ -96,11 +96,101 @@ def console_home(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    projects = db.scalars(
-        select(Project).where(Project.user_id == user.id).order_by(Project.id)
+    now = utcnow()
+    month_key = now.strftime("%Y-%m")
+    row = db.execute(
+        select(
+            func.count(UsageLog.id),
+            func.coalesce(func.sum(UsageLog.input_tokens), 0),
+            func.coalesce(func.sum(UsageLog.output_tokens), 0),
+            func.coalesce(func.sum(UsageLog.price_micros), 0),
+        ).where(
+            UsageLog.user_id == user.id,
+            func.strftime("%Y-%m", UsageLog.created_at) == month_key,
+        )
+    ).one()
+    summary = {
+        "requests": row[0] or 0,
+        "input_tokens": row[1] or 0,
+        "output_tokens": row[2] or 0,
+        "price_micros": row[3] or 0,
+    }
+    recent = db.scalars(
+        select(UsageLog)
+        .options(joinedload(UsageLog.model))
+        .where(UsageLog.user_id == user.id)
+        .order_by(UsageLog.id.desc())
+        .limit(10)
     ).all()
     return templates.TemplateResponse(
-        request, "console.html", {"user": user, "projects": projects}
+        request,
+        "console.html",
+        {
+            "user": user,
+            "projects": _user_projects(db, user),
+            "summary": summary,
+            "recent": recent,
+        },
+    )
+
+
+@router.get("/console/usage", response_class=HTMLResponse)
+def usage_page(
+    request: Request,
+    model: str | None = None,
+    page: int = 1,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    page = max(1, page)
+    page_size = 50
+    stmt = (
+        select(UsageLog)
+        .options(joinedload(UsageLog.model))
+        .where(UsageLog.user_id == user.id)
+    )
+    if model:
+        stmt = stmt.join(Model, UsageLog.model_id == Model.id).where(
+            Model.public_name == model
+        )
+
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    logs = db.scalars(
+        stmt.order_by(UsageLog.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
+    total_pages = max(1, (total + page_size - 1) // page_size)
+
+    return templates.TemplateResponse(
+        request,
+        "usage.html",
+        {
+            "user": user,
+            "logs": logs,
+            "models": models,
+            "selected_model": model or "",
+            "page": page,
+            "total_pages": total_pages,
+            "total": total,
+        },
+    )
+
+
+@router.get("/console/models", response_class=HTMLResponse)
+def console_models(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
+    return templates.TemplateResponse(
+        request, "index.html", {"models": models, "user": user}
     )
 
 
