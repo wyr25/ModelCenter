@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,6 +6,7 @@ from ..db import get_db
 from ..deps import ApiKeyContext, get_api_key_context
 from ..models import Model
 from ..schemas import OpenAIError
+from .upstream import forward_chat_nonstream
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -32,6 +33,37 @@ def list_models(
             for m in models
         ],
     }
+
+
+@router.post("/chat/completions")
+async def chat_completions(
+    payload: dict = Body(...),
+    ctx: ApiKeyContext = Depends(get_api_key_context),
+    db: Session = Depends(get_db),
+):
+    model_name = payload.get("model")
+    if not isinstance(model_name, str) or not model_name:
+        raise OpenAIError(
+            message="请求体缺少 model 字段。",
+            code="invalid_request_error",
+            status_code=400,
+        )
+
+    result = await forward_chat_nonstream(db, model_name, payload)
+    if not result.ok:
+        if result.error_code == "model_not_found":
+            raise OpenAIError(
+                message=f"模型 {model_name} 不存在或不可用。",
+                code="model_not_found",
+                status_code=404,
+            )
+        raise OpenAIError(
+            message=result.error_message or "上游调用失败。",
+            code=result.error_code or "upstream_error",
+            status_code=502,
+        )
+
+    return result.body
 
 
 @router.post("/responses")
