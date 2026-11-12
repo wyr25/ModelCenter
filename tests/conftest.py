@@ -41,3 +41,14 @@ def db_session():
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture()
+def seeded_user(db_session):
+    from app.models import User
+    from app.security import hash_password
+
+    user = User(email="u@x.com", password_hash=hash_password("pw123456"))
+    db_session.add(user)
+    db_session.commit()
+    return user

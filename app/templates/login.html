@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}登录 · ModelCenter{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>登录</h1>
+  <p class="muted">用你的邮箱和密码进入控制台。</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <div class="field">
+      <label for="email">邮箱</label>
+      <input id="email" type="email" name="email" required autocomplete="email">
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <input id="password" type="password" name="password" required autocomplete="current-password">
+    </div>
+    <button type="submit">登录</button>
+  </form>
+  <p class="muted">还没有账号？<a href="/register">注册</a></p>
+</div>
+{% endblock %}

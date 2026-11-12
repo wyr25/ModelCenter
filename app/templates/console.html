@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}控制台 · ModelCenter{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>控制台</h1>
+  <p class="muted">你好，{{ user.display_name or user.email }}</p>
+
+  <h2>我的项目</h2>
+  {% if projects %}
+  <table>
+    <thead>
+      <tr><th>项目</th><th>额度</th><th>创建时间</th></tr>
+    </thead>
+    <tbody>
+      {% for p in projects %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>¥{{ "%.2f"|format(p.credit_limit_micros / 1000000) }}</td>
+        <td>{{ p.created_at.strftime("%Y-%m-%d") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有项目。</p>
+  {% endif %}
+</div>
+{% endblock %}
