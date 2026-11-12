@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Model, ModelRoute, UpstreamChannel, utcnow
+from ..rate_limit import limiter
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,16 @@ async def forward_chat_nonstream(
         upstream_payload = dict(payload)
         upstream_payload["model"] = route.upstream_model
 
+        channel_limit = limiter.consume(
+            f"channel_rpm:{route.channel_id}",
+            1,
+            route.channel_rpm_limit,
+            60,
+        )
+        if not channel_limit.allowed:
+            last_error_message = f"渠道 {route.channel_name} RPM 已满"
+            continue
+
         try:
             response = await send_chat_completion(route, upstream_payload)
         except (UpstreamConfigError, httpx.HTTPError) as exc:
@@ -261,12 +272,22 @@ async def stream_with_failover(
             _record_failure(db, route)
             continue
 
+        channel_limit = limiter.consume(
+            f"channel_rpm:{route.channel_id}",
+            1,
+            route.channel_rpm_limit,
+            60,
+        )
+        if not channel_limit.allowed:
+            continue
+
         url = f"{route.base_url}/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
         }
+        committed = False
         try:
             async with httpx.AsyncClient(
                 timeout=settings.upstream_timeout_seconds
@@ -293,11 +314,20 @@ async def stream_with_failover(
 
                     _record_success(db, route)
                     async for chunk in response.aiter_bytes():
+                        committed = True
                         yield StreamEvent(route=route, data=chunk)
                     yield StreamEvent(route=route, done=True)
                     return
         except httpx.HTTPError:
             _record_failure(db, route)
+            if committed:
+                yield StreamEvent(
+                    route=route,
+                    error_code="upstream_error",
+                    error_message="流式上游中断",
+                    done=True,
+                )
+                return
             continue
 
     yield StreamEvent(

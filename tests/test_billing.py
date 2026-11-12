@@ -93,6 +93,19 @@ def test_summarize_month_aggregates_by_model(
         price_micros=1_500,
         created_at=datetime(2026, 11, 6, tzinfo=timezone.utc),
     )
+    _make_log(
+        db_session,
+        seeded_user,
+        user_project,
+        key,
+        fast,
+        request_id="req-dec",
+        input_tokens=10,
+        output_tokens=10,
+        cost_micros=9_000,
+        price_micros=9_999,
+        created_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
+    )
 
     summary = summarize_month(db_session, user_project.id, 2026, 11)
 
@@ -138,6 +151,36 @@ def test_billing_summary_route_returns_json(
     assert body["month"] == "2026-11"
     assert body["requests"] == 1
     assert body["price_micros"] == 2_000
+
+
+def test_billing_summary_hides_cost_from_regular_user(
+    client, logged_in, seeded_user, user_project, db_session
+):
+    seed(db_session)
+    fast = db_session.scalar(
+        select(Model).where(Model.public_name == "mc-fast")
+    )
+    key = _make_key(db_session, user_project, "bill")
+    _make_log(
+        db_session,
+        seeded_user,
+        user_project,
+        key,
+        fast,
+        request_id="req-fast",
+        input_tokens=100,
+        output_tokens=200,
+        cost_micros=1_000,
+        price_micros=2_000,
+        created_at=datetime(2026, 11, 5, tzinfo=timezone.utc),
+    )
+
+    r = client.get("/console/api/billing/summary?month=2026-11")
+    assert r.status_code == 200
+    body = r.json()
+    assert "cost_micros" not in body
+    assert "gross_margin_micros" not in body
+    assert "cost_micros" not in body["by_model"][0]
 
 
 def test_billing_summary_rejects_other_project(

@@ -20,7 +20,7 @@
     </div>
     <div class="stat">
       <span class="muted">本月费用</span>
-      <strong>¥{{ "%.2f"|format(summary.price_micros / 1000000) }}</strong>
+      <strong>¥{{ "%.6f"|format(summary.price_micros / 1000000) }}</strong>
     </div>
   </div>
 
@@ -58,7 +58,7 @@
         <td>{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
         <td>{{ log.model.public_name }}</td>
         <td>{{ log.input_tokens }} / {{ log.output_tokens }}</td>
-        <td>¥{{ "%.4f"|format(log.price_micros / 1000000) }}</td>
+        <td>¥{{ "%.6f"|format(log.price_micros / 1000000) }}</td>
         <td>
           {% if log.status == "success" %}<span class="ok">成功</span>
           {% else %}<span class="muted">失败</span>{% endif %}

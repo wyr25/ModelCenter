@@ -30,7 +30,7 @@
 
 | 项目 | 结果 |
 |---|---|
-| 自动化测试 | 64 个，全绿 |
+| 自动化测试 | 78 个，全绿 |
 | 上游渠道 | 2 个（DeepSeek / GLM） |
 | 对外模型 | 2 个（`mc-fast` / `mc-reason`） |
 | 真实 DeepSeek 调用 | 2 次成功，7 输入 / 1 输出 token |
@@ -67,6 +67,29 @@
 - Python 3.14.2 比计划里的 3.11 新，依赖可用；如果某个 wheel 缺失，应回退 3.12。
 - 本机没有 Docker，Dockerfile/Compose 只做了静态检查；部署时需要在服务器上实际构建。
 - GLM Key 未配置，真实故障切换没有跑；自动化测试用假上游覆盖了逻辑。
+
+### 3.5 独立代码审查后的修复
+
+实现完成后，我让一个全新的审查代理对整条分支做了一次只读代码审查。它确认了鉴权、租户隔离、整数计量、故障切换和 64 个测试的质量，同时找出了 2 个 Critical 和 12 个 Important。修复后测试从 64 增加到 78，真实 DeepSeek 冒烟复跑通过。
+
+| 级别 | 发现 | 修复 |
+|---|---|---|
+| Critical | 客户端可传 `stream_options.include_usage=false`，关闭计量和 TPM | 无条件强制 `true`；非对象返回 400；加回归测试 |
+| Critical | 默认/占位 `SECRET_KEY` 可伪造会话 Cookie | 默认/占位值启动即拒绝；本地生成随机 `.env` |
+| Important | 流式全失败时不写 `usage_logs` | 无 route 也记 `status=error`、0 元；加测试 |
+| Important | 流中途失败会切到下一渠道，拼接两个流 | 已发送字节后不再切换；发终止错误事件；加测试 |
+| Important | 超过 72 字节的密码注册返回 500 | 注册返回 400 并提示；加测试 |
+| Important | 小额费用显示成 ¥0.0000 | 页面改 6 位小数；加断言 |
+| Important | Python 流式教程在 usage chunk 上 `IndexError` | 先判断 `chunk.choices` |
+| Important | 上游 4xx 统一变成 502 | 4xx 透传；仅全失败/不可重试的 5xx 用 502 |
+| Important | 用户账单接口泄露上游成本和毛利 | 普通用户只返回售价；管理员保留完整视图 |
+| Important | 渠道 RPM/TPM 只存不生效 | 转发前扣渠道 RPM，成功后扣渠道 TPM；加测试 |
+| Important | `seed` 不更新已有模型价格 | 幂等更新渠道/模型配置；加测试 |
+| Important | 演示账号、默认管理员密码、自由额度 | 移除 demo；随机管理员密码；注册额度可配置（默认 ¥1，生产建议 0） |
+| Important | SQLite 专属 `strftime` 破坏 PostgreSQL | 改为 `[month_start, next_month)` 范围查询 |
+| Important | 流式/失败路径测试缺口 | 新增回归测试，总数 78 |
+
+这次审查最大的收获：**测试全绿不代表没有漏洞**。例如 `include_usage=false` 的绕过路径，原有测试只发 `true`，根本没有覆盖；默认 `SECRET_KEY` 的问题也不会被功能测试发现。
 
 ## 4. 哪些假设成立 / 不成立
 
@@ -109,7 +132,7 @@
 - 实现 Token 计量与账单：以响应 `usage` 为准，金额用整数微元，成本/售价分离，失败请求 0 元；月度账单按模型聚合并计算毛利。
 - 实现 Claude Messages 非流式映射：`system`/`messages`/`max_tokens`/`stop_sequences` → OpenAI 请求，响应映射回 Anthropic 结构，复用鉴权、限流、计量与账单。
 - 实现 RPM/TPM/项目额度三级防护；RPM=1 时第二次请求返回 429 + `Retry-After`。
-- 编写 64 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、Claude Messages 映射、控制台与账单。
+- 编写 78 个自动化测试，覆盖鉴权、Key 生命周期、路由、故障切换、限流、额度、计量、流式、Claude Messages 映射、控制台与账单。
 - 真实调用验证：DeepSeek 主链路 200，7/1 token，成本 22 微元、售价 33 微元；账单汇总与明细一致。
 
 ### 6.3 待补数据（试用后填）

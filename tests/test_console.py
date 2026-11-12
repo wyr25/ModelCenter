@@ -74,6 +74,7 @@ def test_console_shows_only_own_usage(
     assert r.status_code == 200
     assert "req-own-0001" in r.text
     assert "req-other-0002" not in r.text
+    assert "0.001000" in r.text
 
 
 def test_usage_page_filters_by_model(

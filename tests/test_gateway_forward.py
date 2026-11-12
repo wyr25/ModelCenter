@@ -68,3 +68,24 @@ def test_upstream_error_returns_502(
     )
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "upstream_unavailable"
+
+
+async def _fake_client_error(route, payload):
+    return httpx.Response(400, json={"error": {"message": "bad request"}})
+
+
+def test_upstream_client_error_passes_through_400(
+    client, api_key_headers, db_session, monkeypatch
+):
+    seed(db_session)
+    monkeypatch.setattr(
+        "app.gateway.upstream.send_chat_completion", _fake_client_error
+    )
+
+    r = client.post(
+        "/v1/chat/completions",
+        headers=api_key_headers,
+        json={"model": "mc-fast", "messages": []},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "upstream_error"

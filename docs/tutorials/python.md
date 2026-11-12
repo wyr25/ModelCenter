@@ -40,10 +40,12 @@ stream = client.chat.completions.create(
 )
 
 for chunk in stream:
-    delta = chunk.choices[0].delta.content
-    if delta:
-        print(delta, end="", flush=True)
+    if chunk.choices and chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="", flush=True)
 ```
+
+> 最后一个 chunk 可能只有 `usage`、没有 `choices`，所以要先判断 `chunk.choices`，
+> 否则会抛 `IndexError`。这个 usage chunk 就是平台用来计量的数据。
 
 ## 不用 SDK，用 httpx
 

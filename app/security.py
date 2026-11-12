@@ -3,8 +3,12 @@ import secrets
 
 import bcrypt
 
+MAX_PASSWORD_BYTES = 72
+
 
 def hash_password(password: str) -> str:
+    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError("password must be at most 72 bytes")
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 

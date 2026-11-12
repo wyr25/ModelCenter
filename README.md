@@ -47,7 +47,10 @@ python -m venv .venv
 source .venv/Scripts/activate   # Windows Git Bash
 pip install -r requirements.txt
 cp .env.example .env
-# 编辑 .env，填入 DEEPSEEK_API_KEY / GLM_API_KEY
+# 编辑 .env：
+#   1) 生成随机 SECRET_KEY（必填）：
+#      python -c "import secrets; print(secrets.token_urlsafe(32))"
+#   2) 填入 DEEPSEEK_API_KEY / GLM_API_KEY
 python -m app.seed
 uvicorn app.main:app --reload
 ```
@@ -93,8 +96,9 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 | 变量 | 说明 | 默认 |
 |---|---|---|
 | `DATABASE_URL` | 数据库连接 | `sqlite:///./modelcenter.db` |
-| `SECRET_KEY` | 会话签名密钥，生产必须替换 | `dev-secret-change-me` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 种子管理员账号 | `admin@modelcenter.local` / `admin123456` |
+| `SECRET_KEY` | 会话签名密钥，必填；默认/占位值会被拒绝 | 无（必须设置） |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 种子管理员账号；密码留空或 `replace-me` 时生成随机密码并打印一次 | `admin@modelcenter.local` / 随机 |
+| `REGISTRATION_CREDIT_MICROS` | 新注册用户的初始额度（微元）；生产建议设 0 | `1000000`（¥1） |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | DeepSeek 上游 | 空 / `https://api.deepseek.com` |
 | `GLM_API_KEY` / `GLM_BASE_URL` | 智谱 GLM 上游 | 空 / `https://open.bigmodel.cn/api/paas/v4` |
 | `UPSTREAM_TIMEOUT_SECONDS` | 上游超时秒数 | `60` |
@@ -112,7 +116,7 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 - 上游渠道：2 个（DeepSeek / GLM）
 - 对外模型：2 个（`mc-fast` / `mc-reason`）
-- 自动化测试：64 个
+- 自动化测试：78 个
 - 真实 DeepSeek 调用：2 次成功，7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
 - RPM=1：第二次请求 429，`Retry-After: 59`
 - 账单一致性：`summarize_month` 66 微元 = `usage_logs` 直接求和 66 微元

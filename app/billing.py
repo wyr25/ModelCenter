@@ -2,15 +2,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .models import Model, UsageLog
+from .time_utils import month_bounds_for
 
 
 def summarize_month(
     db: Session, project_id: int, year: int, month: int
 ) -> dict:
     month_key = f"{year:04d}-{month:02d}"
+    start, end = month_bounds_for(year, month)
     filters = (
         UsageLog.project_id == project_id,
-        func.strftime("%Y-%m", UsageLog.created_at) == month_key,
+        UsageLog.created_at >= start,
+        UsageLog.created_at < end,
     )
 
     totals = db.execute(

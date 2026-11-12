@@ -121,6 +121,13 @@ async def chat_completions(
             ctx.api_key.tpm_limit,
             60,
         )
+        if result.route is not None:
+            limiter.consume(
+                f"channel_tpm:{result.route.channel_id}",
+                input_tokens + output_tokens,
+                result.route.channel_tpm_limit,
+                60,
+            )
         record_usage(
             db,
             ctx,
@@ -133,6 +140,11 @@ async def chat_completions(
             latency_ms=result.latency_ms,
         )
     else:
+        client_status = (
+            result.status_code
+            if 400 <= result.status_code < 500
+            else 502
+        )
         record_usage(
             db,
             ctx,
@@ -141,7 +153,7 @@ async def chat_completions(
             0,
             0,
             status="error",
-            http_status=502,
+            http_status=client_status,
             latency_ms=result.latency_ms,
             error_code=result.error_code,
             error_message=result.error_message,
@@ -149,7 +161,7 @@ async def chat_completions(
         raise OpenAIError(
             message=result.error_message or "上游调用失败。",
             code=result.error_code or "upstream_error",
-            status_code=502,
+            status_code=client_status,
         )
 
     return result.body
@@ -164,8 +176,15 @@ def _streaming_response(
     tpm_key: str,
 ) -> StreamingResponse:
     stream_payload = dict(payload)
-    stream_options = dict(stream_payload.get("stream_options") or {})
-    stream_options.setdefault("include_usage", True)
+    raw_options = stream_payload.get("stream_options")
+    if raw_options is not None and not isinstance(raw_options, dict):
+        raise OpenAIError(
+            message="stream_options 必须是对象。",
+            code="invalid_request_error",
+            status_code=400,
+        )
+    stream_options = dict(raw_options or {})
+    stream_options["include_usage"] = True
     stream_payload["stream_options"] = stream_options
 
     async def generate():
@@ -217,9 +236,9 @@ def _streaming_response(
                     buffer, input_tokens, output_tokens
                 )
             latency_ms = int((time.perf_counter() - started) * 1000)
-            if used_route is not None and not recorded:
+            if not recorded:
                 recorded = True
-                if error_code is not None:
+                if error_code is not None or used_route is None:
                     record_usage(
                         db,
                         ctx,
@@ -230,14 +249,20 @@ def _streaming_response(
                         status="error",
                         http_status=502,
                         latency_ms=latency_ms,
-                        error_code=error_code,
-                        error_message=error_message,
+                        error_code=error_code or "upstream_unavailable",
+                        error_message=error_message or "所有上游渠道均不可用",
                     )
                 else:
                     limiter.consume(
                         tpm_key,
                         input_tokens + output_tokens,
                         ctx.api_key.tpm_limit,
+                        60,
+                    )
+                    limiter.consume(
+                        f"channel_tpm:{used_route.channel_id}",
+                        input_tokens + output_tokens,
+                        used_route.channel_tpm_limit,
                         60,
                     )
                     record_usage(
@@ -307,6 +332,11 @@ async def messages(
     model, tpm_key = _preflight(db, ctx, model_name)
     result = await forward_chat_nonstream(db, model_name, upstream_payload)
     if not result.ok:
+        client_status = (
+            result.status_code
+            if 400 <= result.status_code < 500
+            else 502
+        )
         record_usage(
             db,
             ctx,
@@ -315,7 +345,7 @@ async def messages(
             0,
             0,
             status="error",
-            http_status=502,
+            http_status=client_status,
             latency_ms=result.latency_ms,
             error_code=result.error_code,
             error_message=result.error_message,
@@ -323,7 +353,7 @@ async def messages(
         raise OpenAIError(
             message=result.error_message or "上游调用失败。",
             code=result.error_code or "upstream_error",
-            status_code=502,
+            status_code=client_status,
         )
 
     input_tokens, output_tokens = extract_usage(result.body)
@@ -333,6 +363,13 @@ async def messages(
         ctx.api_key.tpm_limit,
         60,
     )
+    if result.route is not None:
+        limiter.consume(
+            f"channel_tpm:{result.route.channel_id}",
+            input_tokens + output_tokens,
+            result.route.channel_tpm_limit,
+            60,
+        )
     record_usage(
         db,
         ctx,

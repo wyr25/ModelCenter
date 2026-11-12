@@ -3,6 +3,7 @@ from sqlalchemy import select
 
 from app.gateway.upstream import select_routes
 from app.models import UpstreamChannel, UsageLog
+from app.rate_limit import limiter
 from app.seed import seed
 
 
@@ -86,6 +87,39 @@ def test_all_routes_fail_returns_502(
     )
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "upstream_unavailable"
+
+
+def test_channel_rpm_limit_skips_channel(
+    client, api_key_headers, db_session, monkeypatch
+):
+    seed(db_session)
+    deepseek = db_session.scalar(
+        select(UpstreamChannel).where(UpstreamChannel.name == "deepseek")
+    )
+    deepseek.rpm_limit = 0
+    db_session.commit()
+
+    calls = []
+
+    async def fake(route, payload):
+        calls.append(route.channel_name)
+        return httpx.Response(200, json=_ok_body())
+
+    monkeypatch.setattr("app.gateway.upstream.send_chat_completion", fake)
+
+    r = client.post(
+        "/v1/chat/completions",
+        headers=api_key_headers,
+        json={"model": "mc-fast", "messages": []},
+    )
+    assert r.status_code == 200
+    assert calls == ["glm"]
+
+    glm = db_session.scalar(
+        select(UpstreamChannel).where(UpstreamChannel.name == "glm")
+    )
+    result = limiter.check(f"channel_tpm:{glm.id}", glm.tpm_limit, 60)
+    assert result.remaining == glm.tpm_limit - 5
 
 
 def test_three_failures_disable_channel(

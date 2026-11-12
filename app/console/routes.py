@@ -7,9 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from ..billing import summarize_month
+from ..config import get_settings
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import ApiKey, Model, Project, UsageLog, User, utcnow
+from ..time_utils import month_bounds
 from ..security import generate_api_key, hash_password, verify_password
 
 router = APIRouter()
@@ -53,14 +55,30 @@ def register(
             request, "register.html", {"error": "邮箱已注册"}, status_code=400
         )
 
+    try:
+        password_hash = hash_password(password)
+    except ValueError:
+        return templates.TemplateResponse(
+            request,
+            "register.html",
+            {"error": "密码过长（最多 72 字节）"},
+            status_code=400,
+        )
+
     user = User(
         email=email,
-        password_hash=hash_password(password),
+        password_hash=password_hash,
         display_name=email.split("@")[0],
     )
     db.add(user)
     db.flush()
-    db.add(Project(user_id=user.id, name="默认项目"))
+    db.add(
+        Project(
+            user_id=user.id,
+            name="默认项目",
+            credit_limit_micros=get_settings().registration_credit_micros,
+        )
+    )
     db.commit()
     db.refresh(user)
 
@@ -103,7 +121,7 @@ def console_home(
     db: Session = Depends(get_db),
 ):
     now = utcnow()
-    month_key = now.strftime("%Y-%m")
+    start, end = month_bounds(now)
     row = db.execute(
         select(
             func.count(UsageLog.id),
@@ -112,7 +130,8 @@ def console_home(
             func.coalesce(func.sum(UsageLog.price_micros), 0),
         ).where(
             UsageLog.user_id == user.id,
-            func.strftime("%Y-%m", UsageLog.created_at) == month_key,
+            UsageLog.created_at >= start,
+            UsageLog.created_at < end,
         )
     ).one()
     summary = {
@@ -229,7 +248,27 @@ def billing_summary(
             "by_model": [],
         }
 
-    return summarize_month(db, project.id, year, month_num)
+    summary = summarize_month(db, project.id, year, month_num)
+    if user.role == "admin":
+        return summary
+
+    return {
+        "month": summary["month"],
+        "requests": summary["requests"],
+        "input_tokens": summary["input_tokens"],
+        "output_tokens": summary["output_tokens"],
+        "price_micros": summary["price_micros"],
+        "by_model": [
+            {
+                "model": row["model"],
+                "requests": row["requests"],
+                "input_tokens": row["input_tokens"],
+                "output_tokens": row["output_tokens"],
+                "price_micros": row["price_micros"],
+            }
+            for row in summary["by_model"]
+        ],
+    }
 
 
 @router.get("/console/models", response_class=HTMLResponse)
