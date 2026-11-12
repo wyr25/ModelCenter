@@ -1,7 +1,7 @@
 import os
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from sqlalchemy import select
@@ -39,6 +39,11 @@ class UpstreamResult:
 
 class UpstreamConfigError(Exception):
     pass
+
+
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+MAX_FAILURES = 3
+DISABLE_SECONDS = 60
 
 
 def _is_disabled(channel: UpstreamChannel, now: datetime) -> bool:
@@ -127,6 +132,26 @@ async def send_chat_completion(
         return await client.post(url, json=payload, headers=headers)
 
 
+def _record_failure(db: Session, route: RouteCandidate) -> None:
+    channel = db.get(UpstreamChannel, route.channel_id)
+    if channel is None:
+        return
+    channel.failure_count += 1
+    if channel.failure_count >= MAX_FAILURES:
+        channel.disabled_until = utcnow() + timedelta(seconds=DISABLE_SECONDS)
+    db.commit()
+
+
+def _record_success(db: Session, route: RouteCandidate) -> None:
+    channel = db.get(UpstreamChannel, route.channel_id)
+    if channel is None:
+        return
+    if channel.failure_count:
+        channel.failure_count = 0
+        channel.disabled_until = None
+        db.commit()
+
+
 async def forward_chat_nonstream(
     db: Session, public_model: str, payload: dict
 ) -> UpstreamResult:
@@ -142,61 +167,64 @@ async def forward_chat_nonstream(
             error_message=f"模型 {public_model} 不存在或不可用",
         )
 
-    route = routes[0]
-    upstream_payload = dict(payload)
-    upstream_payload["model"] = route.upstream_model
-
     started = time.perf_counter()
-    try:
-        response = await send_chat_completion(route, upstream_payload)
-    except (UpstreamConfigError, httpx.HTTPError) as exc:
+    last_route: RouteCandidate | None = None
+    last_error_message = "所有上游渠道均不可用"
+
+    for route in routes:
+        last_route = route
+        upstream_payload = dict(payload)
+        upstream_payload["model"] = route.upstream_model
+
+        try:
+            response = await send_chat_completion(route, upstream_payload)
+        except (UpstreamConfigError, httpx.HTTPError) as exc:
+            _record_failure(db, route)
+            last_error_message = str(exc)
+            continue
+
+        if response.status_code in RETRYABLE_STATUS:
+            _record_failure(db, route)
+            last_error_message = response.text[:500]
+            continue
+
+        if response.status_code >= 400:
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            return UpstreamResult(
+                ok=False,
+                status_code=response.status_code,
+                body=None,
+                route=route,
+                latency_ms=latency_ms,
+                error_code="upstream_error",
+                error_message=response.text[:500],
+            )
+
+        try:
+            body = response.json()
+        except ValueError:
+            _record_failure(db, route)
+            last_error_message = "上游返回了非 JSON 响应"
+            continue
+
+        _record_success(db, route)
+        body["model"] = public_model
         latency_ms = int((time.perf_counter() - started) * 1000)
-        code = (
-            "upstream_not_configured"
-            if isinstance(exc, UpstreamConfigError)
-            else "upstream_error"
-        )
         return UpstreamResult(
-            ok=False,
-            status_code=502,
-            body=None,
+            ok=True,
+            status_code=200,
+            body=body,
             route=route,
             latency_ms=latency_ms,
-            error_code=code,
-            error_message=str(exc),
         )
 
     latency_ms = int((time.perf_counter() - started) * 1000)
-
-    if response.status_code >= 400:
-        return UpstreamResult(
-            ok=False,
-            status_code=response.status_code,
-            body=None,
-            route=route,
-            latency_ms=latency_ms,
-            error_code="upstream_error",
-            error_message=response.text[:500],
-        )
-
-    try:
-        body = response.json()
-    except ValueError:
-        return UpstreamResult(
-            ok=False,
-            status_code=502,
-            body=None,
-            route=route,
-            latency_ms=latency_ms,
-            error_code="upstream_error",
-            error_message="上游返回了非 JSON 响应",
-        )
-
-    body["model"] = public_model
     return UpstreamResult(
-        ok=True,
-        status_code=200,
-        body=body,
-        route=route,
+        ok=False,
+        status_code=502,
+        body=None,
+        route=last_route,
         latency_ms=latency_ms,
+        error_code="upstream_unavailable",
+        error_message=f"所有上游渠道均不可用：{last_error_message}",
     )
