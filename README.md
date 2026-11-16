@@ -2,6 +2,12 @@
 
 > 把分散在多个厂商的模型能力，变成学生可理解、可调用、可计量的统一后付费 Token API。
 
+- 代码仓库：<https://github.com/wyr25/ModelCenter>
+- 线上演示：部署后填写
+- 本地一键启动：双击 `start_modelcenter.bat`
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wyr25/ModelCenter)
+
 ## 这是什么
 
 ModelCenter 是一个 LLM API 聚合平台 MVP：
