@@ -556,7 +556,122 @@ footer.site {
     </div>
   </section>
   <!-- Task 3 填充 -->
-  <section class="chapter" id="numbers"></section>
+  <section class="chapter" id="numbers">
+    <div class="chapter-head">
+      <span class="chapter-no">二</span>
+      <h2>数字速记卡:被追问时脱口而出</h2>
+      <span class="chapter-sub">全部来自文档 01–07 · 诚实口径</span>
+    </div>
+
+    <div class="tip">
+      <b>用法:</b>主表里的数字必须背准(pending 除外)。口径规则四条比数字本身更重要——
+      数字答错一个可以补救,口径说不清会让人怀疑「是不是真的做过」。每张卡末尾标了文档出处,
+      面试前对着原文再核一遍。
+    </div>
+
+    <div class="group-head">
+      <h3>实测数据表</h3>
+      <span class="badge">背准这些</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>场景</th><th>数值</th><th>一句话口径</th><th>出处</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>自动化测试</td>
+          <td><span class="num">104</span> 个,全绿</td>
+          <td>覆盖鉴权、Key 生命周期、路由、故障切换、三级限流、计量、流式、四种协议、控制台与账单;从 64 → 78 → 104(代码审查 +7、多协议补课 +26)</td>
+          <td>01 / 04 / 05</td>
+        </tr>
+        <tr>
+          <td>真实 DeepSeek 首调</td>
+          <td><span class="num">7 / 1</span> token</td>
+          <td>7 输入 / 1 输出;成本 <span class="num">22</span> 微元、售价 <span class="num">33</span> 微元、毛利 11 微元(「只回复 ok」的测试请求)</td>
+          <td>04</td>
+        </tr>
+        <tr>
+          <td>真实故障切换</td>
+          <td><span class="num">8 / 3</span> token</td>
+          <td>停用 DeepSeek 后自动切 GLM,响应仍是 200、模型名仍是 mc-fast,但渠道归属变为 glm;成本 0(glm-4-flash 演示配置成本设 0)、售价 <span class="num">60</span> 微元</td>
+          <td>04</td>
+        </tr>
+        <tr>
+          <td>计费算例</td>
+          <td><span class="num">22 = 7×2 + 1×8</span></td>
+          <td>上游 deepseek-chat 输入 ¥2/M、输出 ¥8/M;对外 mc-fast 输入 ¥3/M、输出 ¥12/M;微元 = 每百万 token 单价 × token 数</td>
+          <td>04 / 02</td>
+        </tr>
+        <tr>
+          <td>限流验证</td>
+          <td>RPM=1 → 第二次 <span class="num">429</span></td>
+          <td>返回头带 <span class="num">Retry-After: 59</span>;模型池月度额度用完返回 402;全部渠道不可用返回 502 upstream_unavailable</td>
+          <td>04 / 02</td>
+        </tr>
+        <tr>
+          <td>账单一致性</td>
+          <td><span class="num">225 = 225</span> 微元</td>
+          <td>summarize_month 月度汇总 = usage_logs 明细直接求和(6 次请求);此前一轮是 126 = 126(3 次)</td>
+          <td>04</td>
+        </tr>
+        <tr>
+          <td>Responses 流式</td>
+          <td><span class="num">8</span> 个 SSE 事件</td>
+          <td>含 response.completed 事件;非流式 7 / 1 token。DashScope 原生非流式也真实验证:7 / 1 token、返回 output.choices</td>
+          <td>04</td>
+        </tr>
+        <tr>
+          <td>毛利敏感性</td>
+          <td><span class="num">33.3% → 16.7%</span></td>
+          <td>标价口径毛利 33.3%(9−6);套餐额度利用率 80% 时有效成本 7.5、毛利 16.7%——定价不能只看标价</td>
+          <td>02</td>
+        </tr>
+        <tr>
+          <td>修复增量</td>
+          <td>审查后 <span class="num">78</span>↑</td>
+          <td>独立代码审查发现 2 个 Critical + 12 个 Important,修复后测试 64 → 78;多协议补课再 → 104</td>
+          <td>05</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="group-head">
+      <h3>计费口径四条铁律</h3>
+      <span class="badge">比数字更重要</span>
+    </div>
+    <div class="card">
+      <ol style="margin:6px 0;padding-left:1.4em">
+        <li><b>以响应 usage 为准</b>,不本地估算 token——计费争议的兜底口径;(02 §8)</li>
+        <li><b>整数微元</b>:1 元 = 1,000,000 微元,全程整数存储,浮点误差零容忍;(01 关键设计)</li>
+        <li><b>失败请求 0 元</b>:上游失败记 status=error、price=0,不扣用户钱、不占额度;(01 / 05)</li>
+        <li><b>成本与售价分离</b>:成本存路由、售价存模型,账单可分别聚合直接算毛利。(01 / 05)</li>
+      </ol>
+    </div>
+
+    <div class="group-head">
+      <h3>待补数据(诚实口径)</h3>
+      <span class="badge">别说成已完成</span>
+    </div>
+    <div class="card" style="border-style:dashed;border-color:var(--muted)">
+      <p style="margin-top:0">
+        <span class="pill pending">pending</span><b>同学试用</b>:
+        计划 3 位同学分别按 Python / Node / Coding 工具三条教程试用,记录表已建好,数据未回收。
+        说法:「试用流程和记录表我设计好了,还没跑完,我不会编数字。」
+        <span class="doc-ref">依据:04 / 07</span>
+      </p>
+      <p>
+        <span class="pill pending">pending</span><b>公网部署</b>:
+        部署文档三方案(指定服务器 Docker / Render+Neon 免费 PaaS / 临时隧道)都已写好,
+        本机无 Docker,尚未实际构建上线。
+        <span class="doc-ref">依据:06</span>
+      </p>
+      <p>
+        <span class="pill pending">pending</span><b>Chat 真实流式冒烟</b>:
+        自动化测试用假 SSE 覆盖;Responses 真实流式已跑通(8 个事件),chat 接口的真实 Key 流式冒烟未跑。
+        <span class="doc-ref">依据:04</span>
+      </p>
+    </div>
+  </section>
   <!-- Task 4 填充 -->
   <section class="chapter" id="drills"></section>
   <!-- Task 5 填充 -->
@@ -574,6 +689,64 @@ footer.site {
 
 <script>
 document.documentElement.classList.add('js');
+
+/* ===== 3 分钟练习计时器:startTimer(180) / resetTimer() ===== */
+var timerState = (function () {
+  var clock = document.getElementById('timerClock');
+  var btn = document.getElementById('timerBtn');
+  var reset = document.getElementById('timerReset');
+  if (!clock || !btn || !reset) return null;
+  var TOTAL = 180;
+  var left = TOTAL;
+  var ticking = null;
+  var hiddenAt = null;
+
+  function render() {
+    var m = Math.floor(left / 60);
+    var s = left % 60;
+    clock.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    clock.className = 'clock' + (left === 0 ? ' over' : left <= 30 ? ' warn' : '');
+  }
+  function tick() {
+    if (left > 0) { left--; }
+    render();
+    if (left === 0) { pause(); }
+  }
+  function pause() {
+    if (ticking) { clearInterval(ticking); ticking = null; }
+    btn.textContent = '▶ 练 3 分钟';
+  }
+  function startTimer(seconds) {
+    if (seconds && seconds > 0) { TOTAL = seconds; }
+    if (ticking) return;
+    if (left === 0) { left = TOTAL; }
+    ticking = setInterval(tick, 1000);
+    btn.textContent = '⏸ 暂停';
+  }
+  function resetTimer() {
+    pause();
+    left = TOTAL;
+    render();
+  }
+  btn.addEventListener('click', function () {
+    if (ticking) { pause(); } else { startTimer(TOTAL); }
+  });
+  reset.addEventListener('click', resetTimer);
+  // 页面切到后台时暂停,回来继续
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && ticking) {
+      pause();
+      hiddenAt = Date.now();
+    } else if (!document.hidden && hiddenAt && left > 0) {
+      hiddenAt = null;
+      startTimer();
+    }
+  });
+  render();
+  return { startTimer: startTimer, resetTimer: resetTimer };
+})();
+function startTimer(s) { if (timerState) timerState.startTimer(s); }
+function resetTimer() { if (timerState) timerState.resetTimer(); }
 </script>
 </body>
 </html>
