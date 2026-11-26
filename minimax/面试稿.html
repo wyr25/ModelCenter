@@ -408,8 +408,153 @@ footer.site {
 
 <main>
   <!-- Task 2 填充 -->
-  <section class="chapter" id="open"></section>
-  <section class="chapter" id="story"></section>
+  <section class="chapter" id="open">
+    <div class="chapter-head">
+      <span class="chapter-no">〇</span>
+      <h2>30 秒开场:把面试官接进你的故事</h2>
+      <span class="chapter-sub">自我介绍 → 引出项目</span>
+    </div>
+
+    <div class="card">
+      <h3>口播稿(照这个节奏说)</h3>
+      <p class="lede">
+        面试官好,我是 XX,大二,计算机相关专业,想往<b>产品经理</b>方向发展。
+        我不太想只停留在「想」——所以自己动手做了一个完整的产品:
+        一个面向学生开发者的 AI 模型 API 聚合平台,叫 <b>ModelCenter</b>。
+        做它的起因很简单:我自己写代码调用大模型时,要在好几家厂商分别注册、买套餐、
+        管理一堆 Key,额度单位还不一样,我从头到尾不知道自己到底能用什么、花了多少钱。
+        我猜这不是我一个人的痛点,所以把它做成了产品,从需求调研、竞品分析、PRD,
+        到开发、测试、部署文档,整个链路都是我自己完成的。
+      </p>
+      <div class="tip">
+        <b>为什么这样讲:</b>前 10 秒交代身份与方向;中间用「自己的痛点」引出项目——
+        初学者最容易被追问「这个需求是你拍脑袋的吗」,用亲身经历开场就把这个问题提前拆掉了;
+        最后一句「全链路自己完成」为后面所有追问立住「我是真的做过」的底色。
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>如果面试官打断,只让你一句话介绍项目</h3>
+      <p class="lede">
+        「ModelCenter 把分散在多个厂商的模型套餐,变成学生<b>可理解、可调用、可计量</b>的
+        统一后付费 Token API——一个平台、一个 Key、一套模型名,调用前知道价格,调用后知道花了多少。」
+      </p>
+    </div>
+  </section>
+
+  <section class="chapter" id="story">
+    <div class="chapter-head">
+      <span class="chapter-no">一</span>
+      <h2>3 分钟主线:把项目讲成产品故事</h2>
+      <span class="chapter-sub">问题 → 用户 → 调研 → 取舍 → 设计 → 商业 → 验收</span>
+    </div>
+
+    <div class="timer js-only" id="timerBar">
+      <span class="clock" id="timerClock">03:00</span>
+      <button class="btn" id="timerBtn" type="button">▶ 练 3 分钟</button>
+      <button class="btn" id="timerReset" type="button">↺ 复位</button>
+      <span class="hint">按下后开始讲主线,讲完看还剩多少;剩 ≤30s 变黄,超时变红。</span>
+    </div>
+    <noscript><div class="tip">计时器需要 JavaScript;练习时用手机秒表同样可以。</div></noscript>
+
+    <div class="card">
+      <h3><span class="pill">节拍 1</span>问题:学生的真实烦恼(约 20 秒)</h3>
+      <p>
+        学生开发者想用大模型写代码、做原型,但高质量模型分散在多个厂商:
+        <b>① 逐个购买、登录、配置成本高;② 额度、限速、计费单位各家不同,
+        用前不知道能用什么、用后不知道花了多少;③ 每家 Key 和文档格式都不一样,接入成本高。</b>
+        这三条是我做用户调研前的观察,后面我会讲怎么去验证。
+      </p>
+      <p class="doc-ref">依据:02-PRD §1 背景与问题</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 2</span>用户:给谁解决(约 10 秒)</h3>
+      <p>
+        主用户是<b>会用 Python/Node、了解 API 调用的学生开发者</b>;
+        次用户是需要给课程或社团项目统一发模型额度的组织者。
+        一句话:先服务「一个人折腾」,再考虑「一群人管理」。
+      </p>
+      <p class="doc-ref">依据:02-PRD §2 目标用户</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 3</span>竞品调研:市场分工与空白(约 30 秒)</h3>
+      <p>
+        我把同类产品分三类调研:
+        <b>Coding Plan 套餐</b>(智谱 GLM、Kimi、MiniMax、百炼、火山方舟)——
+        卖的是「一个月能用多少」;<b>聚合平台</b>(OpenRouter、硅基流动、302.AI)——解决「模型多」;
+        <b>AI 网关</b>(LiteLLM、Helicone、Portkey)——解决「网关与观测」。
+        我的发现是:<b>这三类都假设用户按量付费、按 Provider 计费,
+        没有人做「上游套餐额度 → 学生后付费」这条链路。</b>
+      </p>
+      <p class="doc-ref">依据:03-竞品拆解 §1–§2</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 4</span>差异化定位(约 15 秒)</h3>
+      <p>
+        所以 ModelCenter 不做「模型更多」,一句话定位是:
+        <b>「上游额度池管理 + 下游统一 API + 限流分发 + 可解释计量」。</b>
+        人民币后付费、中文文档、面向国内学生——这些是和 OpenRouter 们不一样的取舍。
+      </p>
+      <p class="doc-ref">依据:03-竞品拆解 §4、02-PRD §3</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 5</span>MVP 范围与取舍(约 35 秒)</h3>
+      <p>
+        4 天工期,我的取舍是:<b>做</b> 2 个上游渠道(DeepSeek + 智谱 GLM)、
+        2 个对外模型档位(mc-fast 日常 / mc-reason 推理)、
+        4 种下游协议(Chat Completions / Responses / Claude Messages / 百炼 DashScope 原生)、
+        三级额度限流、Token 计量与账单闭环。
+        <b>砍</b>掉支付充值、Redis 多实例、前端框架——先验证核心价值,再谈规模化。
+      </p>
+      <p>
+        这里有个我必须坦白的插曲:第一版计划里 Responses 接口返回 501、原生协议选做,
+        但任务书把它们列为必须项。<b>两份文档冲突时,任务书是验收标准</b>——
+        我补课实现了全部三块,测试从 78 个增加到 104 个。这件事让我学到:
+        「不做」只能作为排期,不能覆盖验收标准,范围裁剪要显式标出风险。
+      </p>
+      <p class="doc-ref">依据:02-PRD §4、05-项目复盘 §3.6、01-项目说明「模型」</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 6</span>核心设计与商业模型(约 40 秒)</h3>
+      <p>
+        设计上我最有把握讲清楚的是<b>三级额度</b>:渠道池、模型池、用户池,
+        每级都有月度额度和 RPM/TPM 限流;上游 429/超时/5xx 自动切换备用渠道,
+        连续失败熔断。<b>计费口径</b>我定了四条铁律:以响应里的 usage 为准、
+        金额用整数微元避免浮点误差、失败请求记 0 元、成本与售价分开存储——
+        这样账单能分别求和算毛利,可解释、可下钻。
+      </p>
+      <p>
+        商业模型上我算过一笔账:上游成本 ¥6、用户售价 ¥9,标价毛利 33.3%;
+        但如果套餐额度利用率只有 80%,有效成本变成 ¥7.5,毛利只剩 16.7%。
+        <b>所以定价必须同时看标价成本和额度利用率</b>——这是我在这个项目里
+        关于生意最重要的一课。
+      </p>
+      <p class="doc-ref">依据:02-PRD §8、01-项目说明「关键设计」</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="pill">节拍 7</span>验收数据与诚实的边界(约 30 秒)</h3>
+      <p>
+        最后用数据说话:104 个自动化测试全绿;真实 DeepSeek 调用 7 输入 / 1 输出 token,
+        成本 22 微元、售价 33 微元;停用 DeepSeek 后<b>真实故障切换</b>到 GLM,8 / 3 token;
+        账单汇总 225 微元与明细求和完全一致。也有两件事<b>还没做完</b>:
+        同学试用和公网部署,目前是 pending 状态,我没有编造数据——
+        这两部分是我下一步的计划。
+      </p>
+      <p class="doc-ref">依据:04-测试日志、05-项目复盘 §2、01-项目说明「项目数据」</p>
+    </div>
+
+    <div class="tip">
+      <b>讲成产品故事的心法:</b>每个节拍先说「用户/生意怎么了」,再说「我做了什么决定」,
+      最后留一个数字或事实收尾。技术细节(比如怎么实现熔断)不在主线里讲——
+      面试官感兴趣会追问,追问应答在第三章,每条都准备好了。
+    </div>
+  </section>
   <!-- Task 3 填充 -->
   <section class="chapter" id="numbers"></section>
   <!-- Task 4 填充 -->
