@@ -673,7 +673,245 @@ footer.site {
     </div>
   </section>
   <!-- Task 4 填充 -->
-  <section class="chapter" id="drills"></section>
+  <section class="chapter" id="drills">
+    <div class="chapter-head">
+      <span class="chapter-no">三</span>
+      <h2>高频追问应答:先自己想,再看答案</h2>
+      <span class="chapter-sub">按类别折叠 · 每条含「面试官在考什么」</span>
+    </div>
+
+    <div class="tip">
+      <b>练习方式:</b>盖住答案,大声说出自己的版本,再展开对照。
+      参考答案不是唯一解——<b>你自己的话最可信</b>,参考答案是把要点带全的骨架。
+      被问到没准备的题,坦白「这个我没想过,我猜可能要从 ×× 入手」好过硬编。
+    </div>
+
+    <div class="group-head">
+      <h3>A · 产品判断类</h3>
+      <span class="badge">4 条</span>
+      <button class="btn js-only" type="button" data-toggle="cat-a">展开本组 / 收起</button>
+    </div>
+
+    <details class="cat-a">
+      <summary>「你说学生有这个痛点——你怎么验证的?不能只是你自己的感受吧?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>有没有「假设 → 验证」的意识,敢不敢承认哪些还没验证。</p>
+        <p><b>参考回答:</b>我在 PRD 里把这个写成显式假设:「学生愿意为少配置、统一账单付溢价」。
+        我的验证计划是找 1–3 名同学按三种教程(Python / Node / Coding 工具)真实试用,
+        记录他们在哪一步卡住、调用几次失败几次、然后要一句原话反馈——不润色的那种。
+        现在试用流程和记录表都做好了,数据还没回收完,所以我只能说「假设待验证」,
+        不会说「学生确实需要」。另外痛点本身来自我自己的经历,我知道这是 n=1,
+        所以才需要外部的验证。</p>
+        <p class="doc-ref">依据:02-PRD §9 风险与假设、07-同学试用指南、05-项目复盘 §4</p>
+      </div>
+    </details>
+
+    <details class="cat-a">
+      <summary>「如果 OpenRouter 或者硅基流动也来做学生市场,你怎么办?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>竞争意识,以及能不能客观看待自己规模的劣势。</p>
+        <p><b>参考回答:</b>我先想分工而不是输赢:他们解决「模型多」,模型数量、路由成熟度、
+        生态我都比不过,这些我不争。但他们假设用户按量付费、按 Provider 计费,
+        没有做「上游套餐额度 → 学生后付费」这条链路。
+        我的窄链路里最具体的资产是「套餐额度折算成有效可售额度」的定价模型、
+        人民币后付费和中文教程。如果他们真做学生市场,我的应对是贴得更近——
+        学生场景的教程、报错排查、课程社团的额度发放,把服务做深而不是做宽。
+        而且说实话,巨头的进入也验证了这个需求是真的。</p>
+        <p class="doc-ref">依据:03-竞品拆解 §2/§4、02-PRD §3</p>
+      </div>
+    </details>
+
+    <details class="cat-a">
+      <summary>「为什么对外模型叫 mc-fast / mc-reason,而不是直接用厂商的模型名?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>抽象能力——能不能把产品层的概念和供应层解耦。</p>
+        <p><b>参考回答:</b>mc 是 ModelCenter 的前缀,这两个名字是<b>档位别名</b>不是厂商名。
+        用户买的是「日常快速」和「复杂推理」两种能力,具体上游由路由表决定,
+        主渠道挂了自动切备用——比如 mc-fast 主走 DeepSeek,备走 GLM,
+        切换时用户看到的模型名不变、完全无感。如果直接用厂商名,一次故障切换就得向用户解释
+        「你刚才用的 deepseek-chat 现在变成 glm-4-flash 了」。把供应方抽象掉,
+        才能对用户兑现「一个平台、一个 Key、一套模型名」的承诺。另外在目录页和用量明细里,
+        我们会显示实际走的渠道和上游模型名——抽象是产品层的,透明保留在账单里,计费不能糊。</p>
+        <p class="doc-ref">依据:01-项目说明「模型」、02-PRD §3</p>
+      </div>
+    </details>
+
+    <details class="cat-a">
+      <summary>「这个项目里,你自己最满意的一个产品决策是什么?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>决策质量意识;会不会反思,还是只报喜。</p>
+        <p><b>参考回答:</b>最满意的是把 MVP 收窄到「两个渠道、两个档位、四种协议、一条计费链路」,
+        但把「失败请求 0 元」「以 usage 为准」「成本售价分离」这些计费铁律从第一天就定死。
+        范围可以砍,口径不能补——账单口径如果事后返工,前面的数据全废。
+        反过来最该复盘的决策是:第一版计划把任务书里的必做项当成了技术上「可选」的裁剪,
+        后来补课多花了一轮工时。我学到范围裁剪要显式对齐验收标准,不能只看工程上的合理性。</p>
+        <p class="doc-ref">依据:02-PRD §4、05-项目复盘 §3.6</p>
+      </div>
+    </details>
+
+    <div class="group-head">
+      <h3>B · 商业与计费类</h3>
+      <span class="badge">3 条</span>
+      <button class="btn js-only" type="button" data-toggle="cat-b">展开本组 / 收起</button>
+    </div>
+
+    <details class="cat-b">
+      <summary>「你说毛利 33.3%,这个数字怎么来的?为什么又说可能只有 16.7%?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>商业敏感度;知不知道「有效成本」和「标价成本」的区别。</p>
+        <p><b>参考回答:</b>33.3% 是标价口径:一次用量 1M 输入 + 0.5M 输出,
+        上游按 deepseek-chat 标价成本 6 元,用户按 mc-fast 售价 9 元,毛利 3 元,33.3%。
+        但上游其实是套餐买来的,套餐额度花不完、有限流、会过期——如果额度利用率只有 80%,
+        有效成本就是 6 ÷ 0.8 = 7.5 元,毛利只剩 1.5 元、16.7%。
+        所以我的结论是:定价必须同时看标价成本和有效额度利用率,只按标价算毛利会高估,
+        只按套餐价卖、不算损耗会亏。这个敏感性分析是我在这个项目里学到的
+        关于「生意」最重要的一课。</p>
+        <p class="doc-ref">依据:02-PRD §8 商业模型与定价口径</p>
+      </div>
+    </details>
+
+    <details class="cat-b">
+      <summary>「一次调用到底怎么计费?举个具体例子。」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>能不能把自己产品的核心机制讲成大白话。</p>
+        <p><b>参考回答:</b>以上游响应里返回的 usage 为准,不自己估算。
+        比如那次真实测试:请求「只回复 ok」,DeepSeek 返回 7 个输入 token、1 个输出 token。
+        上游成本按 deepseek-chat 输入 2 元/M、输出 8 元/M 计算:7×2 + 1×8 = 22 微元;
+        用户售价按 mc-fast 输入 3 元/M、输出 12 元/M:7×3 + 1×12 = 33 微元,毛利 11 微元。
+        1 微元就是百万分之一元,所有金额用整数微元存储,避免浮点累加误差。
+        调用时快照当时的单价,之后价格调整不影响历史账单。如果上游调用失败:记 error 状态、0 元,不扣钱。</p>
+        <p class="doc-ref">依据:04-测试日志「计算核对」、01-项目说明「关键设计」</p>
+      </div>
+    </details>
+
+    <details class="cat-b">
+      <summary>「为什么不做充值?后付费不怕欠费吗?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>知道砍功能是有意识的取舍,不是没想到。</p>
+        <p><b>参考回答:</b>有意收窄。支付涉及合规、渠道、对账,体量远超一个 MVP,
+        而且在验证「学生是否愿意为统一入口付溢价」这个假设之前,先做支付是浪费。
+        现在的额度是项目级 credit limit:管理员配置上限,请求前查本月消费,
+        到上限返回 402 insufficient_quota。新用户注册送 1 元额度,生产环境我会建议设为 0,
+        防止被人薅。欠费风险用注册赠额小、Key 可吊销、限流三层来兜住——
+        单个用户的最大损失就是那 1 元赠额。等假设验证了,再接真实支付。</p>
+        <p class="doc-ref">依据:02-PRD §4「不做」、01-项目说明 环境变量表</p>
+      </div>
+    </details>
+
+    <div class="group-head">
+      <h3>C · 技术素养类(大白话版)</h3>
+      <span class="badge">4 条</span>
+      <button class="btn js-only" type="button" data-toggle="cat-c">展开本组 / 收起</button>
+    </div>
+
+    <details class="cat-c">
+      <summary>「金额为什么用整数微元存储?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>对计算细节的钱的意识——计费产品的 PM基本功。</p>
+        <p><b>参考回答:</b>一次调用只有二三十微元,几分钱的量级用浮点数存,
+        加减乘除的精度误差会让账单对不上——而我这个产品的核心卖点恰恰是「可解释的账单」。
+        账单对不上一分钱,用户就不再信任所有数字。所以 1 元 = 100 万微元,
+        全程整数,四则运算零误差,只在最后展示时换算一次、四舍五入一次。
+        这是比特币、很多金融系统都在用的经典做法。</p>
+        <p class="doc-ref">依据:01-项目说明「关键设计」、05-项目复盘 Q1</p>
+      </div>
+    </details>
+
+    <details class="cat-c">
+      <summary>「API Key 为什么只存哈希?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>安全意识,以及敢不敢在「方便」和「安全」间做对取舍。</p>
+        <p><b>参考回答:</b>Key 等于钱包密码,数据库一旦泄露,存明文等于把所有用户钱包交出去。
+        所以数据库只存 SHA-256 哈希,明文只在创建成功那一次展示,提示用户立即保存;
+        鉴权时对请求带来的 Key 做同样的哈希再比对。有人问过要不要加盐——
+        Key 本身是长随机串,不像弱密码能被字典攻击,所以不加。
+        再配合「可吊销」: подозрев泄露随时吊销,立即失效。安全上我还踩过另一个坑:
+        默认 SECRET_KEY 会话签名问题,代码审查抓出来后改成启动即拒绝默认值。</p>
+        <p class="doc-ref">依据:01-项目说明「关键设计」、05-项目复盘 Q2 / §3.5</p>
+      </div>
+    </details>
+
+    <details class="cat-c">
+      <summary>「故障切换和熔断具体怎么工作的?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>能不能把可靠性机制讲成用户视角的体验。</p>
+        <p><b>参考回答:</b>每个对外档位有多条路由,按优先级排:mc-fast 主走 DeepSeek,
+        备走 GLM。请求失败分三类处理:429(限速)、5xx(服务错)、超时——都触发切换下一条;
+        连续 3 次失败就把渠道熔断 60 秒,后续请求直接跳过它,给上游喘息,
+        也别让用户等一串超时;成功一次就清零失败计数。全部渠道都挂了,
+        返回 502 upstream_unavailable,不藏着掖着。真实验证过:
+        我把 DeepSeek 渠道停用,同一个请求自动切到 GLM,用户看到的响应还是 200、
+        模型名还是 mc-fast——<b>可用性问题的正确解法不是不出错,而是出错时用户尽量无感</b>。</p>
+        <p class="doc-ref">依据:05-项目复盘 Q3、04-测试日志「故障切换验证」</p>
+      </div>
+    </details>
+
+    <details class="cat-c">
+      <summary>「流式响应(SSE)怎么计费?这里踩过坑吗?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>对边角场景的敏感——流式是计量最容易漏的地方。</p>
+        <p><b>参考回答:</b>踩过一个真实的坑。流式响应是一块块推的,用量信息在上游的最后一个 chunk 里。
+        两件事要做对:第一,请求时强制注入 include_usage=true,让上游一定把 usage 带回来——
+        后来代码审查还发现客户端可以传 false 绕过计量,这是个 Critical,改成服务端无条件强制;
+        第二,一个 data 事件可能被网络<b>拆包</b>——同一个事件拆到两个 chunk 里,
+        直接逐块解析会 json 解析失败、
+        用量漏记成 0。修法是字节缓冲,按空行切出完整事件再解析,流结束再清缓冲。
+        先写了看它失败的测试,看到 (0,0) 再修到 (7,3) 通过。
+        另外写日志放在 finally 里:客户端中途断开,已产生的用量也要记。</p>
+        <p class="doc-ref">依据:05-项目复盘 §3.1 / Q4 / §3.5、01-项目说明「关键设计」</p>
+      </div>
+    </details>
+
+    <div class="group-head">
+      <h3>D · 复盘成长类</h3>
+      <span class="badge">2 条</span>
+      <button class="btn js-only" type="button" data-toggle="cat-d">展开本组 / 收起</button>
+    </div>
+
+    <details class="cat-d">
+      <summary>「你 104 个测试全绿,为什么还说有漏洞?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>对质量的真实理解;green ≠ safe。</p>
+        <p><b>参考回答:</b>因为测试只测你想得到的路径。我做了一次独立代码审查,
+        它确认整体质量的同时抓出 2 个 Critical:一个是客户端可以传
+        include_usage=false 关掉计量——我原来的测试全在发 true,根本没覆盖反例;
+        另一个是默认 SECRET_KEY,功能测试永远不会发现这种「配置错了也能跑」的问题。
+        修复后测试从 64 涨到 78。所以我最大的收获是:<b>测试全绿只证明已覆盖的路径对,
+        不证明没有漏洞</b>——恶意输入、默认配置、权限边界,这些是测试用例的盲区,
+        要靠审查和 adversary 思维补。</p>
+        <p class="doc-ref">依据:05-项目复盘 §3.5、§3.1</p>
+      </div>
+    </details>
+
+    <details class="cat-d">
+      <summary>「如果重新做一遍,你会改什么?」</summary>
+      <div class="body">
+        <p class="q-meta"><i>面试官在考什么:</i>复盘能力;会不会把教训变成方法。</p>
+        <p><b>参考回答:</b>三件事。第一,顺序:先跑通「一个上游 + 计量 + 账单」的最小闭环,
+        再加第二渠道、故障切换,前端最后做——我一开始在协议上铺得有点开,
+        应该先用一个协议把计量和账单验证透,再抽象出适配层去接别的协议。
+        第二,任务边界:计划要按「可独立验收的行为」切,不是按文件切——
+        我有过一个任务一写测试就绿,因为真正的实现早就被前面的任务顺手做完了。
+        第三,风险对齐:范围裁剪必须和验收标准显式对齐,任务书说必须做的,
+        「4 天做不完」只能用来调整排期,不能用来砍范围——这个教训我多花了一轮补课工时。</p>
+        <p class="doc-ref">依据:05-项目复盘 §3.2 / §3.6 / Q10</p>
+      </div>
+    </details>
+
+    <script>
+    /* 分组展开/收起(无障碍且无 JS 时原生 details 仍可用) */
+    (function () {
+      document.querySelectorAll('[data-toggle]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var cls = b.getAttribute('data-toggle');
+          var boxes = document.querySelectorAll('details.' + cls);
+          var anyClosed = Array.prototype.some.call(boxes, function (d) { return !d.open; });
+          boxes.forEach(function (d) { d.open = anyClosed; });
+        });
+      });
+    })();
+    </script>
+  </section>
   <!-- Task 5 填充 -->
   <section class="chapter" id="questions"></section>
   <section class="chapter" id="redline"></section>
