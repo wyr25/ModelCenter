@@ -825,7 +825,7 @@ footer.site {
         所以数据库只存 SHA-256 哈希,明文只在创建成功那一次展示,提示用户立即保存;
         鉴权时对请求带来的 Key 做同样的哈希再比对。有人问过要不要加盐——
         Key 本身是长随机串,不像弱密码能被字典攻击,所以不加。
-        再配合「可吊销」: подозрев泄露随时吊销,立即失效。安全上我还踩过另一个坑:
+        再配合「可吊销」:怀疑泄露随时吊销,立即失效。安全上我还踩过另一个坑:
         默认 SECRET_KEY 会话签名问题,代码审查抓出来后改成启动即拒绝默认值。</p>
         <p class="doc-ref">依据:01-项目说明「关键设计」、05-项目复盘 Q2 / §3.5</p>
       </div>
@@ -913,8 +913,94 @@ footer.site {
     </script>
   </section>
   <!-- Task 5 填充 -->
-  <section class="chapter" id="questions"></section>
-  <section class="chapter" id="redline"></section>
+  <section class="chapter" id="questions">
+    <div class="chapter-head">
+      <span class="chapter-no">四</span>
+      <h2>反问环节:问出你的水平</h2>
+      <span class="chapter-sub">挑 2 个问 · 不要连发四问</span>
+    </div>
+
+    <div class="tip">
+      <b>为什么反问重要:</b>面试结尾的「你有什么问题吗」不是客套——
+      你的问题暴露你是否真的在考虑这份工作,还是只想拿个 offer。
+      挑两个你真想知道的问;问题短,听面试官多说。下面四个都标注了它们在传递什么信号。
+    </div>
+
+    <div class="card">
+      <h3>问题 ① 关卡:新人怎么上手</h3>
+      <p class="lede">「想请教一下,团队里新人产品经理的第一个任务,通常是从什么颗粒度开始的?
+      是完整负责一个小功能,还是先从一个页面的优化做起?」</p>
+      <p class="q-meta">为什么这么问:你关心的是「我来了怎么成长」,而不是「你们给多少钱」;
+      同时答案能听出团队对 PM 的培养是放养还是有节奏——对第一份实习尤其重要。</p>
+    </div>
+
+    <div class="card">
+      <h3>问题 ② 决策:意见冲突时怎么办</h3>
+      <p class="lede">「如果产品判断和数据、或者和上级的意见不一致,团队通常是怎么处理的?
+      有没有印象比较深的一次决策过程可以分享?」</p>
+      <p class="q-meta">为什么这么问:暴露你是否理解产品工作的本质是决策与博弈;
+      面试官的真实案例比 JD 上任何一句「数据驱动」都更有信息量。</p>
+    </div>
+
+    <div class="card">
+      <h3>问题 ③ 工具流:AI 在团队的位置</h3>
+      <p class="lede">「团队現在怎么在实际工作流里用 AI coding 工具?
+      我自己做 ModelCenter 时几乎全程和 AI 结对,所以特别好奇这在团队里是什么状态、
+      产品经理的哪些工作环节已经被改变了。」</p>
+      <p class="q-meta">为什么这么问:把你的项目背景自然带回来做收尾呼应;同时这是 2026 年
+      每个产品团队都在真实面对的问题——显得你在跟着行业思考。注意「几乎全程和 AI 结对」
+      要属实再说。</p>
+    </div>
+
+    <div class="card">
+      <h3>问题 ④ 方向:团队的目标是什么</h3>
+      <p class="lede">「未来半年,这个团队最重要的目标或者北极星指标是什么?
+      如果实习生能贡献其中一小块,会是什么?」</p>
+      <p class="q-meta">为什么这么问:展示你习惯用指标思考(和你项目里的「核心指标」呼应);
+      后半句问的是「我能怎么贡献」,把自己放进对方的图景里,不是旁观者姿态。</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="redline">
+    <div class="chapter-head">
+      <span class="chapter-no">五</span>
+      <h2>红线提醒:什么情况宁可停一下</h2>
+      <span class="chapter-sub">面试前一晚再读一遍</span>
+    </div>
+
+    <div class="card">
+      <ul>
+        <li><span class="no">不编。</span>pending 的事不说成已完成:同学试用没跑完就是「流程做好了、数据没回收」;
+          没公网部署就直说「部署文档写了三套方案,本机没 Docker 还没构建」。
+          追问一层就穿帮的假数据,一个都别碰。<span class="doc-ref">依据:04/05/06/07 的 pending 标注</span></li>
+        <li><span class="no">不含糊数字。</span>背不准的数字宁说「大约一百多个测试」,
+          不要现场编一个精确值;说出精确值就意味着你愿意被追问算法。<span class="doc-ref">依据:二章速记卡</span></li>
+        <li><span class="no">不贬低竞品。</span>讲「分工」不讲「优劣」:
+          OpenRouter 们解决模型多、LiteLLM 解决网关观测,我解决一条更窄更具体的链路——
+          贬低他人产品的 PM 会被推断为将来也贬低自家同事的方案。<span class="doc-ref">依据:03-竞品拆解</span></li>
+        <li><span class="no">不懂就说不懂。</span>被问到不知道的技术细节,
+          承认边界并转方法:「这个我的理解到 ×× 为止,更深的我会去查 / 上线前和工程师确认边界」。
+          假懂被识破的成本远高于坦白。<span class="doc-ref">依据:05-项目复盘「环境差异」的诚实记录风格</span></li>
+        <li><span class="no">不承诺项目里没有的东西。</span>「支付、Redis 多实例、管理后台写操作」
+          都是有意砍掉、在 Roadmap 里的——被问「能不能做」时,口径是「MVP 有意收窄 + 为什么 + 什么时候做」,
+          不是「那个也有」。<span class="doc-ref">依据:02-PRD「不做」、01-项目说明 Roadmap</span></li>
+        <li><span class="no">不替别人邀功。</span>这个项目是你个人完成的课程项目,就按个人项目讲;
+          如果后面有同学参与了试用,他们是「用户」不是「团队成员」——身份含糊会在背调或细节追问里露馅。</li>
+      </ul>
+    </div>
+
+    <div class="card" style="border-style:dashed;border-color:var(--muted)">
+      <h3>面试当天快速清单</h3>
+      <ul style="margin:4px 0">
+        <li>□ 30 秒开场 + 一句话定位(〇章)过一遍嘴,别只过脑</li>
+        <li>□ 3 分钟主线卡表练一遍,超时就砍节拍 3 的竞品细节</li>
+        <li>□ 速记卡主表扫一遍:104 / 22·33 / 8·3·60 / 225=225 / 33.3→16.7%</li>
+        <li>□ 追问抽三条不熟的展开练(A1 A 一条、B 一条、C 一条)</li>
+        <li>□ 反问定好两个(推荐 ①+④)</li>
+        <li>□ 手机静音,纸质版可带(打印样式已排好,Ctrl+P)</li>
+      </ul>
+    </div>
+  </section>
 </main>
 </div>
 
