@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -9,8 +10,9 @@ from sqlalchemy.orm import Session, joinedload
 from ..billing import summarize_month, summarize_month_by_user
 from ..config import get_settings
 from ..db import get_db
-from ..deps import get_current_user, require_admin
+from ..deps import ApiKeyContext, get_current_user, require_admin
 from ..gateway.quota import channel_spend_micros, model_spend_micros
+from ..gateway.router import run_nonstream_chat
 from ..models import (
     ApiKey,
     Model,
@@ -21,6 +23,7 @@ from ..models import (
     User,
     utcnow,
 )
+from ..schemas import OpenAIError
 from ..time_utils import month_bounds
 from ..security import generate_api_key, hash_password, verify_password
 
@@ -28,6 +31,55 @@ router = APIRouter()
 templates = Jinja2Templates(
     directory=str(Path(__file__).resolve().parent.parent / "templates")
 )
+
+
+def _base_url(request: Request) -> str:
+    return str(request.base_url).rstrip("/") + "/v1"
+
+
+def _origin_url(request: Request) -> str:
+    return str(request.base_url).rstrip("/")
+
+
+def _active_key(db: Session, user: User) -> ApiKey | None:
+    return db.scalar(
+        select(ApiKey)
+        .join(Project, ApiKey.project_id == Project.id)
+        .where(
+            Project.user_id == user.id,
+            ApiKey.revoked_at.is_(None),
+        )
+        .order_by(ApiKey.id.desc())
+    )
+
+
+def _playground_context(
+    db: Session, user: User
+) -> ApiKeyContext | None:
+    key = _active_key(db, user)
+    if key is None:
+        return None
+    project = db.get(Project, key.project_id)
+    if project is None:
+        return None
+    return ApiKeyContext(api_key=key, project=project, user=user)
+
+
+def _extract_content(body: dict) -> str:
+    choices = body.get("choices") or []
+    if not choices:
+        return ""
+    message = choices[0].get("message") or {}
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                parts.append(part["text"])
+        return "\n".join(parts)
+    return ""
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -40,12 +92,27 @@ def catalog(request: Request, db: Session = Depends(get_db)):
         .where(Model.status == "active")
         .order_by(Model.id)
     ).unique().all()
-    return templates.TemplateResponse(request, "index.html", {"models": models})
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "models": models,
+            "base_url": _base_url(request),
+            "origin_url": _origin_url(request),
+        },
+    )
 
 
 @router.get("/docs/how-to", response_class=HTMLResponse)
 def how_to(request: Request):
-    return templates.TemplateResponse(request, "docs.html", {})
+    return templates.TemplateResponse(
+        request,
+        "docs.html",
+        {
+            "base_url": _base_url(request),
+            "origin_url": _origin_url(request),
+        },
+    )
 
 
 @router.get("/register", response_class=HTMLResponse)
@@ -165,6 +232,9 @@ def console_home(
         .order_by(UsageLog.id.desc())
         .limit(10)
     ).all()
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
     return templates.TemplateResponse(
         request,
         "console.html",
@@ -173,7 +243,124 @@ def console_home(
             "projects": _user_projects(db, user),
             "summary": summary,
             "recent": recent,
+            "models": models,
+            "active_key": _active_key(db, user),
+            "base_url": _base_url(request),
         },
+    )
+
+
+@router.get("/console/playground", response_class=HTMLResponse)
+def playground_page(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
+    ctx = _playground_context(db, user)
+    return templates.TemplateResponse(
+        request,
+        "playground.html",
+        {
+            "user": user,
+            "models": models,
+            "active_key": ctx.api_key if ctx else None,
+            "base_url": _base_url(request),
+            "origin_url": _origin_url(request),
+            "selected_model": models[0].public_name if models else "mc-fast",
+            "prompt": "",
+            "max_tokens": 256,
+        },
+    )
+
+
+@router.post("/console/playground", response_class=HTMLResponse)
+async def playground_run(
+    request: Request,
+    model: str = Form(...),
+    prompt: str = Form(...),
+    max_tokens: int = Form(256),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    models = db.scalars(
+        select(Model).where(Model.status == "active").order_by(Model.id)
+    ).all()
+    ctx = _playground_context(db, user)
+    context = {
+        "user": user,
+        "models": models,
+        "active_key": ctx.api_key if ctx else None,
+        "base_url": _base_url(request),
+        "origin_url": _origin_url(request),
+        "selected_model": model,
+        "prompt": prompt,
+        "max_tokens": max_tokens,
+    }
+
+    if ctx is None:
+        context["error"] = (
+            "还没有可用的 API Key。先在「API Key」页面生成一个，"
+            "Playground 会用它调用并计入用量。"
+        )
+        return templates.TemplateResponse(
+            request, "playground.html", context, status_code=400
+        )
+
+    prompt = prompt.strip()
+    if not prompt:
+        context["error"] = "请输入要发给模型的内容。"
+        return templates.TemplateResponse(
+            request, "playground.html", context, status_code=400
+        )
+    if len(prompt) > 4000:
+        context["error"] = "输入太长，请先控制在 4000 字以内。"
+        return templates.TemplateResponse(
+            request, "playground.html", context, status_code=400
+        )
+
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": max(1, min(max_tokens, 2048)),
+    }
+    try:
+        body, log = await run_nonstream_chat(
+            db, ctx, payload, protocol="playground"
+        )
+    except OpenAIError as exc:
+        context["error"] = exc.message
+        context["error_code"] = exc.code
+        context["retry_after"] = exc.headers.get("Retry-After")
+        return templates.TemplateResponse(
+            request, "playground.html", context, status_code=exc.status_code
+        )
+    except Exception:
+        context["error"] = "调用失败：服务端异常。请查看日志后再试。"
+        return templates.TemplateResponse(
+            request, "playground.html", context, status_code=500
+        )
+
+    channel_name = log.channel.name if log.channel else "—"
+    context.update(
+        {
+            "content": _extract_content(body),
+            "usage": {
+                "input_tokens": log.input_tokens,
+                "output_tokens": log.output_tokens,
+                "price_micros": log.price_micros,
+                "latency_ms": log.latency_ms,
+                "request_id": log.request_id,
+                "channel": channel_name,
+                "upstream_model": log.upstream_model_name or "—",
+            },
+            "raw_json": json.dumps(body, ensure_ascii=False, indent=2),
+        }
+    )
+    return templates.TemplateResponse(
+        request, "playground.html", context
     )
 
 

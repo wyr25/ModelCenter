@@ -17,6 +17,52 @@
 
 <div class="panel">
   <div class="section-head" style="margin-top: 0;">
+    <h2>3 步开始</h2>
+    <span class="muted">第一次用？先跑通这一条链路</span>
+  </div>
+
+  <div class="grid-3">
+    <div class="step">
+      <b>1. 拿到 API Key</b>
+      <span>
+        {% if active_key %}
+        已有可用 Key：<code>{{ active_key.key_prefix }}…</code>
+        {% else %}
+        还没有 Key，先生成一个；明文只显示一次。
+        {% endif %}
+      </span>
+      <a class="button small secondary" href="/console/keys">
+        {% if active_key %}管理 Key{% else %}创建 Key{% endif %}
+      </a>
+    </div>
+    <div class="step">
+      <b>2. 复制 Base URL</b>
+      <span><code>{{ base_url }}</code></span>
+      <button class="secondary small" type="button" data-copy="{{ base_url }}">复制</button>
+    </div>
+    <div class="step">
+      <b>3. 调用一次</b>
+      <span>不想写代码就去 Playground；想接 SDK 就看教程。</span>
+      <a class="button small" href="/console/playground">打开 Playground</a>
+    </div>
+  </div>
+
+  <pre style="margin-bottom: 0;"><code>from openai import OpenAI
+
+client = OpenAI(api_key="mc_live_xxx", base_url="{{ base_url }}")
+resp = client.chat.completions.create(
+    model="mc-fast",
+    messages=[{"role": "user", "content": "只回复 ok"}],
+)
+print(resp.choices[0].message.content)</code></pre>
+  <p class="muted" style="margin: 10px 0 0; font-size: 12.5px;">
+    把 <code>mc_live_xxx</code> 换成你刚创建的 Key；成功后去
+    <a href="/console/usage">用量</a>看记录。
+  </p>
+</div>
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
     <h2>本月</h2>
     <span class="muted">按实际调用统计</span>
   </div>

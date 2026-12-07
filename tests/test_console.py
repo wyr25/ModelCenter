@@ -82,6 +82,9 @@ def test_console_shows_only_own_usage(
     assert "req-own-0001" in r.text
     assert "req-other-0002" not in r.text
     assert "0.001000" in r.text
+    assert "3 步开始" in r.text
+    assert "/console/playground" in r.text
+    assert "http://testserver/v1" in r.text
 
 
 def test_usage_page_filters_by_model(
@@ -135,6 +138,14 @@ def test_catalog_shows_public_alias_and_upstream(client, db_session):
     assert "deepseek-chat" in r.text
     assert "glm-4-flash" in r.text
     assert "实际" in r.text
+    assert "怎么开始" in r.text
+    assert "Playground" in r.text
+
+
+def test_docs_page_uses_current_base_url(client):
+    r = client.get("/docs/how-to")
+    assert r.status_code == 200
+    assert "http://testserver/v1" in r.text
 
 
 def test_usage_page_shows_actual_channel_and_model(

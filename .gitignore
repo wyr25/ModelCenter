@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .env
+.env.*
+.neon
 *.db
 data/
 .pytest_cache/
@@ -9,3 +11,4 @@ data/
 .vscode/
 submission/
 ModelCenter-提交包.zip
+.neon

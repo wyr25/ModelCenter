@@ -9,6 +9,7 @@ from app.models import (
     UpstreamChannel,
     UsageLog,
     User,
+    utcnow,
 )
 from app.seed import seed
 
@@ -209,8 +210,9 @@ def test_billing_aggregates_by_channel(
     assert r.status_code == 200
 
     project = db_session.scalar(select(Project))
+    now = utcnow()
     summary = summarize_month(
-        db_session, project.id, 2026, 11
+        db_session, project.id, now.year, now.month
     )
     assert summary["by_channel"][0]["channel"] == "deepseek"
     assert summary["by_channel"][0]["requests"] == 1

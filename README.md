@@ -8,6 +8,14 @@
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wyr25/ModelCenter)
 
+## 入口
+
+- **本地**：双击 `start_modelcenter.bat`，浏览器会自动打开 <http://127.0.0.1:8000>。
+- **公网**：按 [docs/deployment.md](docs/deployment.md) 部署到 Render + Neon，
+  地址形如 `https://<name>.onrender.com`。
+- **第一次用**：注册 → 创建 API Key → 打开 `/console/playground` 直接试，
+  或按 `/docs/how-to` 用 OpenAI SDK 调用。
+
 ## 这是什么
 
 ModelCenter 是一个 LLM API 聚合平台 MVP：
@@ -17,6 +25,8 @@ ModelCenter 是一个 LLM API 聚合平台 MVP：
 - **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式）、`/v1/responses`（含流式）、
   Claude Messages 非流式文本映射，以及阿里云百炼 DashScope 原生非流式入口；
   按 token 计量并生成月度账单。
+- **控制台**：3 步 Quick Start、Playground（不用写代码直接试）、模型目录、
+  Key 管理、用量明细、月度账单、运营后台。
 
 一句话链路：
 
@@ -54,6 +64,9 @@ Client (OpenAI SDK / curl / Coding tool)
 python -m venv .venv
 source .venv/Scripts/activate   # Windows Git Bash
 pip install -r requirements.txt
+# 方式一：自动生成 .env 和随机 SECRET_KEY
+python scripts/init_env.py
+# 方式二：手动复制
 cp .env.example .env
 # 编辑 .env：
 #   1) 生成随机 SECRET_KEY（必填）：

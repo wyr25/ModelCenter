@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Playground · ModelCenter{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Playground</h1>
+    <p class="muted">
+      不用写代码，直接试一次。调用会经过鉴权、限流、路由和计量，
+      成功请求按实际 token 计入本月用量。
+    </p>
+  </div>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    <a class="button secondary" href="/console/keys">管理 API Key</a>
+    <a class="button secondary" href="/docs/how-to">看代码接入</a>
+  </div>
+</div>
+
+{% if not active_key %}
+<div class="panel">
+  <div class="empty">
+    还没有可用的 API Key。先去 <a href="/console/keys">API Key</a> 页面生成一个，
+    再回来试。Playground 会用这个 Key 走真实网关，所以用量和账单都能对上。
+  </div>
+</div>
+{% endif %}
+
+{% if error %}
+<div class="panel" style="border-color: #f0d2d2; background: var(--danger-soft);">
+  <p class="error" style="margin: 0 0 4px;">{{ error }}</p>
+  {% if error_code %}
+  <p class="muted" style="margin: 0; font-size: 12.5px;">
+    code: <code>{{ error_code }}</code>
+    {% if retry_after %}· 请在 {{ retry_after }} 秒后重试{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>发一次请求</h2>
+    <span class="muted">
+      {% if active_key %}使用 Key：{{ active_key.key_prefix }}…{% else %}需要先创建 Key{% endif %}
+    </span>
+  </div>
+
+  <form method="post" action="/console/playground#result">
+    <div class="field">
+      <label for="model">模型</label>
+      <select id="model" name="model">
+        {% for m in models %}
+        <option value="{{ m.public_name }}" {% if selected_model == m.public_name %}selected{% endif %}>
+          {{ m.public_name }} · {{ m.display_name }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="prompt">输入</label>
+      <textarea id="prompt" name="prompt" rows="6"
+        placeholder="例如：用三句话解释什么是 Token，并举一个计费例子。">{{ prompt or "" }}</textarea>
+    </div>
+
+    <div style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap;">
+      <div class="field" style="margin-bottom: 0; min-width: 180px;">
+        <label for="max_tokens">最大输出 Token</label>
+        <input id="max_tokens" name="max_tokens" type="number"
+          min="1" max="2048" value="{{ max_tokens or 256 }}">
+      </div>
+      <div class="field" style="margin-bottom: 0;">
+        <button type="submit">运行</button>
+      </div>
+    </div>
+  </form>
+
+  <p class="muted" style="margin: 16px 0 0; font-size: 12.5px;">
+    失败请求 0 元；成功请求的输入/输出 token 和费用会显示在下面，也会出现在
+    <a href="/console/usage">用量</a>和<a href="/console/billing">账单</a>里。
+  </p>
+</div>
+
+{% if content is defined %}
+<div class="panel" id="result">
+  <div class="section-head" style="margin-top: 0;">
+    <h2>结果</h2>
+    <span class="muted">{{ usage.latency_ms }} ms · {{ usage.channel }} / {{ usage.upstream_model }}</span>
+  </div>
+
+  <pre style="white-space: pre-wrap; margin: 0 0 18px;">{{ content or "（模型没有返回文本）" }}</pre>
+
+  <div class="metrics">
+    <div class="metric">
+      <span class="label">输入 Token</span>
+      <span class="value">{{ usage.input_tokens }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">输出 Token</span>
+      <span class="value">{{ usage.output_tokens }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">费用</span>
+      <span class="value">¥{{ "%.6f"|format(usage.price_micros / 1000000) }}</span>
+    </div>
+    <div class="metric">
+      <span class="label">请求 ID</span>
+      <span class="value" style="font-size: 13px; word-break: break-all;">{{ usage.request_id }}</span>
+    </div>
+  </div>
+
+  <details style="margin-top: 16px;">
+    <summary class="muted" style="cursor: pointer;">查看原始响应 JSON</summary>
+    <pre style="margin-top: 10px; white-space: pre-wrap;">{{ raw_json }}</pre>
+  </details>
+
+  <p class="muted" style="margin: 16px 0 0;">
+    这次调用已经写入 <a href="/console/usage">用量明细</a>；
+    想看月度汇总去 <a href="/console/billing">本月账单</a>。
+  </p>
+</div>
+{% endif %}
+{% endblock %}

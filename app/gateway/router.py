@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import ApiKeyContext, get_api_key_context
-from ..models import Model
+from ..models import Model, UsageLog
 from ..rate_limit import limiter
 from ..schemas import OpenAIError
 from .metering import extract_usage, parse_sse_usage, record_usage
@@ -162,12 +162,7 @@ def _consume_tokens(
         )
 
 
-@router.post("/chat/completions")
-async def chat_completions(
-    payload: dict = Body(...),
-    ctx: ApiKeyContext = Depends(get_api_key_context),
-    db: Session = Depends(get_db),
-):
+def _require_model_name(payload: dict) -> str:
     model_name = payload.get("model")
     if not isinstance(model_name, str) or not model_name:
         raise OpenAIError(
@@ -175,31 +170,30 @@ async def chat_completions(
             code="invalid_request_error",
             status_code=400,
         )
+    return model_name
 
+
+async def run_nonstream_chat(
+    db: Session,
+    ctx: ApiKeyContext,
+    payload: dict,
+    protocol: str = "openai",
+) -> tuple[dict, UsageLog]:
+    """Run one non-stream chat call through the full gateway.
+
+    Shared by the public API and the console Playground so both paths use the
+    same auth, quota, routing and metering rules.
+    """
+    model_name = _require_model_name(payload)
     model, tpm_key = _preflight(db, ctx, model_name)
-
-    if payload.get("stream"):
-        return _streaming_response(
-            db, ctx, model, model_name, payload, tpm_key
-        )
 
     result = await forward_chat_nonstream(db, model_name, payload)
     if result.ok:
         input_tokens, output_tokens = extract_usage(result.body)
-        limiter.consume(
-            tpm_key,
-            input_tokens + output_tokens,
-            ctx.api_key.tpm_limit,
-            60,
+        _consume_tokens(
+            ctx, model, result.route, tpm_key, input_tokens + output_tokens
         )
-        if result.route is not None:
-            limiter.consume(
-                f"channel_tpm:{result.route.channel_id}",
-                input_tokens + output_tokens,
-                result.route.channel_tpm_limit,
-                60,
-            )
-        record_usage(
+        log = record_usage(
             db,
             ctx,
             result.route,
@@ -209,35 +203,49 @@ async def chat_completions(
             status="success",
             http_status=200,
             latency_ms=result.latency_ms,
-            protocol="openai",
+            protocol=protocol,
         )
-    else:
-        client_status = (
-            result.status_code
-            if 400 <= result.status_code < 500
-            else 502
-        )
-        record_usage(
-            db,
-            ctx,
-            result.route,
-            model,
-            0,
-            0,
-            status="error",
-            http_status=client_status,
-            latency_ms=result.latency_ms,
-            error_code=result.error_code,
-            error_message=result.error_message,
-            protocol="openai",
-        )
-        raise OpenAIError(
-            message=result.error_message or "上游调用失败。",
-            code=result.error_code or "upstream_error",
-            status_code=client_status,
+        return result.body, log
+
+    client_status = (
+        result.status_code if 400 <= result.status_code < 500 else 502
+    )
+    record_usage(
+        db,
+        ctx,
+        result.route,
+        model,
+        0,
+        0,
+        status="error",
+        http_status=client_status,
+        latency_ms=result.latency_ms,
+        error_code=result.error_code,
+        error_message=result.error_message,
+        protocol=protocol,
+    )
+    raise OpenAIError(
+        message=result.error_message or "上游调用失败。",
+        code=result.error_code or "upstream_error",
+        status_code=client_status,
+    )
+
+
+@router.post("/chat/completions")
+async def chat_completions(
+    payload: dict = Body(...),
+    ctx: ApiKeyContext = Depends(get_api_key_context),
+    db: Session = Depends(get_db),
+):
+    model_name = _require_model_name(payload)
+    if payload.get("stream"):
+        model, tpm_key = _preflight(db, ctx, model_name)
+        return _streaming_response(
+            db, ctx, model, model_name, payload, tpm_key
         )
 
-    return result.body
+    body, _ = await run_nonstream_chat(db, ctx, payload)
+    return body
 
 
 def _streaming_response(

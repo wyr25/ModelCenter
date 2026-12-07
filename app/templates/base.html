@@ -186,12 +186,13 @@
     /* forms */
     .field { margin-bottom: 15px; }
     .field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12.5px; }
-    input, select {
+    input, select, textarea {
       width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
       border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
       font: inherit; font-size: 14px;
     }
-    input:focus, select:focus {
+    textarea { resize: vertical; min-height: 130px; line-height: 1.6; }
+    input:focus, select:focus, textarea:focus {
       outline: none; border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
@@ -204,6 +205,18 @@
       margin-bottom: 18px;
     }
     .filters .field { margin-bottom: 0; min-width: 180px; }
+
+    /* three-step grid */
+    .grid-3 {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 12px; margin: 16px 0;
+    }
+    .grid-3 .step {
+      border: 1px solid var(--line); border-radius: var(--radius-md);
+      background: var(--surface-soft); padding: 14px 16px;
+    }
+    .grid-3 .step b { display: block; margin-bottom: 4px; font-size: 14px; }
+    .grid-3 .step span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 
     /* metrics */
     .metrics {
@@ -322,6 +335,7 @@
       .nav-links a { padding: 6px 7px; font-size: 13px; }
       .panel { padding: 20px; }
       .inline-form { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
       .page-head { align-items: flex-start; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -337,6 +351,7 @@
       <div class="nav-links">
         {% if request.session.get("user_id") %}
           <a href="/console" class="{% if request.url.path == '/console' %}active{% endif %}">控制台</a>
+          <a href="/console/playground" class="{% if request.url.path.startswith('/console/playground') %}active{% endif %}">Playground</a>
           <a href="/console/usage" class="{% if request.url.path.startswith('/console/usage') %}active{% endif %}">用量</a>
           <a href="/console/models" class="{% if request.url.path.startswith('/console/models') %}active{% endif %}">模型</a>
           <a href="/console/keys" class="{% if request.url.path.startswith('/console/keys') %}active{% endif %}">API Key</a>

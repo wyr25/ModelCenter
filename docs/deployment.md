@@ -4,6 +4,25 @@
 > 任务书要求“部署上线到指定服务器”；如果老师提供了服务器，优先用方案 A。
 > 没有服务器时，方案 B 用免费 PaaS 拿公网地址；方案 C 只适合临时演示。
 
+## 先选：你要的是哪种入口
+
+| 方案 | 成本 | 稳定性 | 适合 |
+|---|---|---|---|
+| 本地 + 隧道 | 0 | 电脑关机/断网就失效 | 面试前临时演示 |
+| Render 免费 + Neon | 0 | 15 分钟无请求休眠，冷启动 30–60 秒 | 课程提交/短期公网 |
+| 云服务器 + Docker + Caddy | ¥10–30/月 | 稳定，可绑域名 | 长期给同学用 |
+
+如果只是面试演示，方案 C 足够；如果要“大家都能长期用”，选方案 A 的云服务器，
+至少也要 Render 付费实例，别用免费实例承诺长期在线。
+
+### 最快拿到公网地址（Render + Neon，约 15 分钟）
+
+1. Neon 建库，复制 `postgresql+psycopg://...` 连接串。
+2. 把代码推到 GitHub。
+3. Render → New → Blueprint → 选仓库；填 `DATABASE_URL`、`DEEPSEEK_API_KEY`、`GLM_API_KEY`。
+4. 打开 `https://<name>.onrender.com/healthz`，看到 `{"status":"ok"}`。
+5. 注册 → 建 Key → 打开 `/console/playground` 试一次。
+
 ## 方案 A：老师指定的服务器（Docker Compose）
 
 ### 1. 服务器准备

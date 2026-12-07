@@ -9,7 +9,11 @@
       按实际 token 后付费。
     </p>
     <div class="hero-actions">
-      <a class="button" href="/console/keys">创建 API Key</a>
+      {% if request.session.get("user_id") %}
+      <a class="button" href="/console/playground">打开 Playground</a>
+      {% else %}
+      <a class="button" href="/register">注册并开始</a>
+      {% endif %}
       <a class="button secondary" href="/docs/how-to">查看接入教程</a>
     </div>
 
@@ -48,6 +52,28 @@
 }</code></pre>
   </div>
 </section>
+
+<div class="section-head">
+  <h2>怎么开始</h2>
+  <span class="muted">注册后 5 分钟跑通</span>
+</div>
+<div class="grid-3">
+  <div class="step">
+    <b>1. 注册 / 登录</b>
+    <span>邮箱 + 8 位密码，自动创建默认项目。</span>
+    <a class="button small" href="/register">注册</a>
+  </div>
+  <div class="step">
+    <b>2. 创建 API Key</b>
+    <span>在控制台生成 Key，明文只显示一次。</span>
+    <a class="button small secondary" href="/console/keys">创建 Key</a>
+  </div>
+  <div class="step">
+    <b>3. 调用 / Playground</b>
+    <span>不想写代码就用 Playground，或者按教程接 SDK。</span>
+    <a class="button small secondary" href="/console/playground">打开 Playground</a>
+  </div>
+</div>
 
 <div class="section-head">
   <h2>模型目录</h2>
