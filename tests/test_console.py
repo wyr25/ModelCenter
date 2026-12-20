@@ -142,6 +142,19 @@ def test_catalog_shows_public_alias_and_upstream(client, db_session):
     assert "Playground" in r.text
 
 
+def test_catalog_renders_model_cards_with_trial_link(client, db_session):
+    seed(db_session)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert 'class="model-card"' in r.text
+    assert "快速档" in r.text
+    assert "推理档" in r.text
+    assert 'href="/console/playground?model=mc-fast"' in r.text
+    assert 'href="/console/playground?model=mc-reason"' in r.text
+    assert "在 Playground 试用" in r.text
+    assert "64K" in r.text
+
+
 def test_docs_page_uses_current_base_url(client):
     r = client.get("/docs/how-to")
     assert r.status_code == 200

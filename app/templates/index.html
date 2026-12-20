@@ -75,9 +75,19 @@
   </div>
 </div>
 
-<div class="section-head">
+<div class="section-head catalog-head">
   <h2>模型目录</h2>
-  <span class="muted">按实际用量后付费</span>
+  <div class="catalog-tools">
+    <span class="muted" style="font-size: 12.5px;">按实际用量后付费</span>
+    <div class="view-toggle" role="group" aria-label="切换模型视图">
+      <button type="button" data-view="grid" aria-pressed="true" title="卡片视图" aria-label="卡片视图">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+      </button>
+      <button type="button" data-view="list" aria-pressed="false" title="列表视图" aria-label="列表视图">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 3.5h9M5 8h9M5 12.5h9"/><circle cx="2.2" cy="3.5" r=".7" fill="currentColor" stroke="none"/><circle cx="2.2" cy="8" r=".7" fill="currentColor" stroke="none"/><circle cx="2.2" cy="12.5" r=".7" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+  </div>
 </div>
 
 <p class="muted" style="margin: 0 0 14px;">
@@ -87,49 +97,121 @@
 </p>
 
 {% if models %}
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>模型</th>
-        <th>适用场景</th>
-        <th>支持协议</th>
-        <th class="num">限速</th>
-        <th class="num">输入价格</th>
-        <th class="num">输出价格</th>
-        <th class="num">上下文</th>
-        <th>调用示例</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for m in models %}
-      <tr>
-        <td>
-          <span class="model-name">{{ m.public_name }}</span>
-          <button class="ghost small" type="button" data-copy="{{ m.public_name }}" style="margin-left: 6px;">复制</button>
-          <div class="muted" style="font-size: 12px;">{{ m.display_name }}</div>
-          <div class="muted" style="font-size: 12px; margin-top: 2px;">
-            实际：
-            {% for r in m.routes|sort(attribute='priority') %}
-              {{ r.channel.name }} / {{ r.upstream_model_name }}
-              {% if loop.first %}（主）{% else %}（备）{% endif %}
-              {% if not loop.last %} · {% endif %}
-            {% else %}
-              未配置路由
-            {% endfor %}
-          </div>
-        </td>
-        <td>{{ m.scenario }}</td>
-        <td class="muted" style="font-size: 12px;">{{ m.protocols }}</td>
-        <td class="num">{{ m.rpm_limit }} RPM<br>{{ "{:,}".format(m.tpm_limit) }} TPM</td>
-        <td class="num">¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }}/M</td>
-        <td class="num">¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}/M</td>
-        <td class="num">{{ "{:,}".format(m.context_window) }}</td>
-        <td><a href="/docs/how-to">Python / curl</a></td>
-      </tr>
+<div id="model-grid" class="model-grid">
+  {% for m in models %}
+  {% set tier = '推理档' if 'reason' in m.public_name else ('快速档' if 'fast' in m.public_name else '通用档') %}
+  <article class="model-card">
+    <div class="model-card-top">
+      <span class="tier-badge">{{ tier }}</span>
+      <div class="price-pair">
+        <span class="price">
+          <span class="price-label">输入</span>
+          <span class="price-value">¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000)|replace(".00", "") }}<span class="price-unit">/M</span></span>
+        </span>
+        <span class="price">
+          <span class="price-label">输出</span>
+          <span class="price-value">¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000)|replace(".00", "") }}<span class="price-unit">/M</span></span>
+        </span>
+      </div>
+    </div>
+
+    <div class="model-id-row">
+      <span class="model-name">{{ m.public_name }}</span>
+      <button class="ghost small" type="button" data-copy="{{ m.public_name }}" aria-label="复制模型 ID {{ m.public_name }}">复制</button>
+    </div>
+    <div class="model-display">{{ m.display_name }}</div>
+    <p class="model-desc">{{ m.description }}</p>
+    {% if m.scenario %}<p class="model-scenario">适用：{{ m.scenario }}</p>{% endif %}
+
+    <div class="model-specs">
+      <div class="spec">
+        <span class="spec-value">
+          {% if m.context_window >= 1000000 %}{{ m.context_window // 1000000 }}M{% elif m.context_window >= 1000 %}{{ m.context_window // 1000 }}K{% else %}{{ m.context_window }}{% endif %}
+        </span>
+        <span class="spec-label">上下文</span>
+      </div>
+      <div class="spec">
+        <span class="spec-value">{{ m.rpm_limit }}</span>
+        <span class="spec-label">RPM 限速</span>
+      </div>
+      <div class="spec">
+        <span class="spec-value">
+          {% if m.tpm_limit >= 1000000 %}{{ m.tpm_limit // 1000000 }}M{% elif m.tpm_limit >= 1000 %}{{ m.tpm_limit // 1000 }}K{% else %}{{ m.tpm_limit }}{% endif %}
+        </span>
+        <span class="spec-label">TPM 限速</span>
+      </div>
+    </div>
+
+    <div class="chip-row" aria-label="支持协议">
+      {% for p in (m.protocols or '').split(',') if p %}
+      <span class="chip">{{ p.strip() }}</span>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+
+    <div class="route-row">
+      <span>实际路由</span>
+      {% for r in m.routes|sort(attribute='priority') %}
+      <span class="route-node {% if loop.first %}primary{% endif %}">
+        <span class="role">{% if loop.first %}主{% else %}备{% endif %}</span>{{ r.channel.name }} / {{ r.upstream_model_name }}
+      </span>
+      {% else %}
+      <span class="route-node">未配置路由</span>
+      {% endfor %}
+    </div>
+
+    <div class="model-actions">
+      <a class="button small" href="/console/playground?model={{ m.public_name }}">在 Playground 试用</a>
+      <a class="button small secondary" href="/docs/how-to">Python / curl</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<div id="model-list" class="model-list" hidden>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>模型</th>
+          <th>适用场景</th>
+          <th>支持协议</th>
+          <th class="num">限速</th>
+          <th class="num">输入价格</th>
+          <th class="num">输出价格</th>
+          <th class="num">上下文</th>
+          <th>调用示例</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in models %}
+        <tr>
+          <td>
+            <span class="model-name">{{ m.public_name }}</span>
+            <button class="ghost small" type="button" data-copy="{{ m.public_name }}" style="margin-left: 6px;">复制</button>
+            <div class="muted" style="font-size: 12px;">{{ m.display_name }}</div>
+            <div class="muted" style="font-size: 12px; margin-top: 2px;">
+              实际：
+              {% for r in m.routes|sort(attribute='priority') %}
+                {{ r.channel.name }} / {{ r.upstream_model_name }}
+                {% if loop.first %}（主）{% else %}（备）{% endif %}
+                {% if not loop.last %} · {% endif %}
+              {% else %}
+                未配置路由
+              {% endfor %}
+            </div>
+          </td>
+          <td>{{ m.scenario }}</td>
+          <td class="muted" style="font-size: 12px;">{{ m.protocols }}</td>
+          <td class="num">{{ m.rpm_limit }} RPM<br>{{ "{:,}".format(m.tpm_limit) }} TPM</td>
+          <td class="num">¥{{ "%.2f"|format(m.input_price_micros_per_1m / 1000000) }}/M</td>
+          <td class="num">¥{{ "%.2f"|format(m.output_price_micros_per_1m / 1000000) }}/M</td>
+          <td class="num">{{ "{:,}".format(m.context_window) }}</td>
+          <td><a href="/docs/how-to">Python / curl</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
 <div class="empty">
@@ -140,4 +222,37 @@
 <p class="muted" style="margin-top: 20px;">
   还没有 Key？<a href="/register">注册</a>后到 <a href="/console/keys">API Key</a> 页面创建。
 </p>
+
+<script>
+(function () {
+  var grid = document.getElementById("model-grid");
+  var list = document.getElementById("model-list");
+  var buttons = document.querySelectorAll("[data-view]");
+  if (!grid || !list || !buttons.length) return;
+
+  function setView(view) {
+    var isList = view === "list";
+    grid.hidden = isList;
+    list.hidden = !isList;
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.view === view));
+    });
+  }
+
+  var saved = "grid";
+  try {
+    saved = localStorage.getItem("mc_model_view") || "grid";
+  } catch (e) {}
+  setView(saved === "list" ? "list" : "grid");
+
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      setView(b.dataset.view);
+      try {
+        localStorage.setItem("mc_model_view", b.dataset.view);
+      } catch (e) {}
+    });
+  });
+})();
+</script>
 {% endblock %}

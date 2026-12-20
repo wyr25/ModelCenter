@@ -253,12 +253,16 @@ def console_home(
 @router.get("/console/playground", response_class=HTMLResponse)
 def playground_page(
     request: Request,
+    model: str | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     models = db.scalars(
         select(Model).where(Model.status == "active").order_by(Model.id)
     ).all()
+    names = [m.public_name for m in models]
+    if model not in names:
+        model = names[0] if names else "mc-fast"
     ctx = _playground_context(db, user)
     return templates.TemplateResponse(
         request,
@@ -269,7 +273,7 @@ def playground_page(
             "active_key": ctx.api_key if ctx else None,
             "base_url": _base_url(request),
             "origin_url": _origin_url(request),
-            "selected_model": models[0].public_name if models else "mc-fast",
+            "selected_model": model,
             "prompt": "",
             "max_tokens": 256,
         },

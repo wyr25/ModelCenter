@@ -6,6 +6,7 @@ __pycache__/
 .neon
 *.db
 data/
+logs/
 .pytest_cache/
 .superpowers/
 .vscode/

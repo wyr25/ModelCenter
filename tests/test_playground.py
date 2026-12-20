@@ -34,6 +34,19 @@ def test_playground_requires_login(client):
     assert r.headers["location"] == "/login"
 
 
+def test_playground_preselects_model_from_query(
+    client, logged_in, db_session
+):
+    seed(db_session)
+    r = client.get("/console/playground?model=mc-reason")
+    assert r.status_code == 200
+    assert '<option value="mc-reason" selected>' in r.text
+
+    fallback = client.get("/console/playground?model=not-a-model")
+    assert fallback.status_code == 200
+    assert '<option value="mc-fast" selected>' in fallback.text
+
+
 def test_playground_without_key_prompts_to_create(client, logged_in):
     r = client.get("/console/playground")
     assert r.status_code == 200
