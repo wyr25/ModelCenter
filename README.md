@@ -3,6 +3,7 @@
 > 把分散在多个厂商的模型能力，变成学生可理解、可调用、可计量的统一后付费 Token API。
 
 - 代码仓库：<https://github.com/wyr25/ModelCenter>
+- Docker 镜像：<https://hub.docker.com/r/yiruiwei/modelcenter>
 - 线上演示：部署后填写
 - 本地一键启动：双击 `start_modelcenter.bat`
 
@@ -13,6 +14,9 @@
 - **本地**：双击 `start_modelcenter.bat`，浏览器会自动打开 <http://127.0.0.1:8000>。
 - **公网**：按 [docs/deployment.md](docs/deployment.md) 部署到 Render + Neon，
   地址形如 `https://<name>.onrender.com`。
+- **Docker 镜像**：`docker pull yiruiwei/modelcenter:latest`
+  （<https://hub.docker.com/r/yiruiwei/modelcenter>），按 [docs/docker-image.md](docs/docker-image.md)
+  在自己电脑或服务器上用 `docker run` 一键运行。
 - **第一次用**：注册 → 创建 API Key → 打开 `/console/playground` 直接试，
   或按 `/docs/how-to` 用 OpenAI SDK 调用。
 

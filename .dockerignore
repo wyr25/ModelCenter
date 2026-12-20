@@ -4,7 +4,13 @@ __pycache__
 .pytest_cache
 .git
 .superpowers
-modelcenter.db
+.env
+.env.*
+.neon
+*.db
 data
+logs
 tests
 docs/superpowers
+submission
+ModelCenter-提交包.zip
