@@ -1,18 +1,42 @@
 {% extends "base.html" %}
 {% block title %}ModelCenter · 一个 API，调用多个模型{% endblock %}
+{% block ticker %}
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track">
+    <div class="ticker-group">
+      <span>一套 Key 调用多个模型</span><i>✦</i>
+      <span>按实际 Token 后付费</span><i>✦</i>
+      <span>DeepSeek + 智谱 GLM</span><i>✦</i>
+      <span>429 / 超时自动切换</span><i>✦</i>
+      <span>学生互助 · 非营利</span><i>✦</i>
+    </div>
+    <div class="ticker-group">
+      <span>一套 Key 调用多个模型</span><i>✦</i>
+      <span>按实际 Token 后付费</span><i>✦</i>
+      <span>DeepSeek + 智谱 GLM</span><i>✦</i>
+      <span>429 / 超时自动切换</span><i>✦</i>
+      <span>学生互助 · 非营利</span><i>✦</i>
+    </div>
+  </div>
+</div>
+{% endblock %}
 {% block content %}
 <section class="hero">
   <div class="hero-copy">
-    <h1>把多个模型套餐，<br>变成一个 API。</h1>
+    <div class="hero-kicker">
+      <span class="hero-badge">学生互助 · 非营利</span>
+      <span class="hero-badge badge-mint">一套 Key × 四套协议</span>
+    </div>
+    <h1>把多个模型套餐，<br><span class="hl">变成一个 API。</span></h1>
     <p class="lede">
       ModelCenter 聚合 DeepSeek 与智谱 GLM 的额度，用统一模型名调用，
       按实际 token 后付费。
     </p>
     <div class="hero-actions">
       {% if request.session.get("user_id") %}
-      <a class="button" href="/console/playground">打开 Playground</a>
+      <a class="button hero-cta" href="/console/playground">打开 Playground</a>
       {% else %}
-      <a class="button" href="/register">注册并开始</a>
+      <a class="button hero-cta" href="/register">注册并开始</a>
       {% endif %}
       <a class="button secondary" href="/docs/how-to">查看接入教程</a>
     </div>
@@ -28,6 +52,8 @@
     </div>
   </div>
 
+  <div class="hero-visual">
+  <span class="hero-sticker" aria-hidden="true">1 个 Key · 4 套协议</span>
   <div class="terminal" aria-label="请求与响应示例">
     <div class="terminal-head">
       <span>请求</span>
@@ -50,6 +76,7 @@
   <span class="k">"choices"</span>: [{ <span class="k">"message"</span>: { <span class="k">"content"</span>: <span class="s">"ok"</span> } }],
   <span class="k">"usage"</span>: { <span class="k">"prompt_tokens"</span>: 7, <span class="k">"completion_tokens"</span>: 1 }
 }</code></pre>
+  </div>
   </div>
 </section>
 
@@ -76,7 +103,7 @@
 </div>
 
 <div class="section-head catalog-head">
-  <h2>模型目录</h2>
+  <h2>模型目录<span class="count-badge">{{ models|length }} 个</span></h2>
   <div class="catalog-tools">
     <span class="muted" style="font-size: 12.5px;">按实际用量后付费</span>
     <div class="view-toggle" role="group" aria-label="切换模型视图">
@@ -100,7 +127,8 @@
 <div id="model-grid" class="model-grid">
   {% for m in models %}
   {% set tier = '推理档' if 'reason' in m.public_name else ('快速档' if 'fast' in m.public_name else '通用档') %}
-  <article class="model-card">
+  {% set tier_key = 'reason' if 'reason' in m.public_name else ('quick' if 'fast' in m.public_name else 'general') %}
+  <article class="model-card" data-tier="{{ tier_key }}">
     <div class="model-card-top">
       <span class="tier-badge">{{ tier }}</span>
       <div class="price-pair">

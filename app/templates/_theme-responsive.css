@@ -1,0 +1,64 @@
+/* ==========================================================================
+   ModelCenter · 新粗野主义视觉系统（responsive & motion）
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 26px; }
+  .hero-copy, .hero-visual { min-width: 0; max-width: 100%; }
+  .hero-visual { margin-top: 6px; }
+  .auth { grid-template-columns: 1fr; gap: 26px; min-height: 0; }
+  .auth-panel { max-width: 480px; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .metric:nth-child(2) { border-right: 0; }
+  .metric:nth-child(-n+2) { border-bottom: 2.5px solid var(--ink); }
+}
+
+@media (max-width: 640px) {
+  .wrap { padding: 26px 16px 60px; }
+
+  .nav-inner { padding: 8px 16px; gap: 10px; min-height: 62px; }
+  .nav-inner.nav-auth { flex-wrap: wrap; row-gap: 5px; }
+  .nav-inner.nav-auth .nav-links { width: 100%; margin-left: 0; justify-content: flex-start; }
+  .brand { font-size: 17px; gap: 8px; }
+  .brand-mark { width: 28px; height: 28px; font-size: 10.5px; box-shadow: 2px 2px 0 var(--ink); }
+  .nav-links { gap: 4px; row-gap: 5px; }
+  .nav-links a:not(.button) { padding: 5px 7px; font-size: 12px; }
+
+  .panel { padding: 18px; box-shadow: 4px 4px 0 var(--ink); }
+  .panel + .panel { margin-top: 20px; }
+
+  .inline-form { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; gap: 14px; }
+  .page-head { align-items: flex-start; }
+  .page-head h1 { margin-bottom: 12px; }
+
+  .model-grid { grid-template-columns: 1fr; }
+  .model-card { padding: 18px; }
+  .model-card-top { margin: -18px -18px 0; padding: 11px 16px; }
+
+  .hero h1 { font-size: clamp(32px, 9.8vw, 46px); }
+  .hero h1 .hl { padding: 1px 9px 5px; box-shadow: 4px 4px 0 var(--ink); }
+  .hero .lede { font-size: 15px; }
+  .hero-sticker { right: 2px; top: 0; font-size: 10.5px; }
+  .hero-visual { padding: 34px 4px 0 0; }
+  .hero-visual::before { top: 44px; left: 10px; right: -3px; bottom: -8px; }
+  .pipeline { font-size: 10.5px; gap: 6px; margin-top: 24px; }
+  .pipeline .link { min-width: 10px; }
+  .pipeline .node { padding: 4px 7px; }
+  .terminal pre { font-size: 11.5px; padding: 12px 12px; }
+  .terminal-head { padding: 8px 11px; font-size: 10.5px; }
+
+  .metric { padding: 12px 12px; }
+  .metric .value { font-size: 20px; }
+  thead th, tbody td { padding: 9px 10px; }
+
+  .auth-panel { padding: 20px; }
+  .footer-inner { padding: 18px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .ticker { overflow-x: auto; }
+  .ticker-track { animation: none; }
+}

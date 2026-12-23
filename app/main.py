@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import get_settings
@@ -15,6 +18,11 @@ def create_app() -> FastAPI:
     Base.metadata.create_all(bind=engine)
     ensure_schema()
     app = FastAPI(title=settings.app_name)
+    app.mount(
+        "/static",
+        StaticFiles(directory=str(Path(__file__).resolve().parent / "static")),
+        name="static",
+    )
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,
