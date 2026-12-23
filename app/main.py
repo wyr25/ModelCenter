@@ -1,8 +1,11 @@
+import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
+
+mimetypes.add_type("font/woff2", ".woff2")
 
 from .config import get_settings
 from .console.routes import router as console_router
