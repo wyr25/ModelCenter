@@ -60,3 +60,17 @@ def test_unknown_model_returns_404(client, api_key_headers, db_session):
     )
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "model_not_found"
+
+
+def test_bailian_models_route_to_single_bailian_channel(db_session):
+    seed(db_session)
+    for public_name in (
+        "mc-qwen4-max",
+        "mc-qwen3.8-max",
+        "mc-qwen3.8-flash",
+        "mc-glm-5.4",
+        "mc-deepseek-v4-pro",
+        "mc-deepseek-v4.1-flash",
+    ):
+        routes = select_routes(db_session, public_name)
+        assert [r.channel_name for r in routes] == ["bailian"]

@@ -24,7 +24,7 @@
 
 ModelCenter 是一个 LLM API 聚合平台 MVP：
 
-- **上游**：接入 DeepSeek、智谱 GLM 两个渠道，记录模型、成本、限速和健康状态。
+- **上游**：接入 DeepSeek、智谱 GLM、阿里云百炼 Token Plan 三个渠道，记录模型、成本、限速和健康状态。
 - **平台**：统一模型目录、项目/API Key、RPM/TPM/额度限流、429/超时自动切换。
 - **下游**：OpenAI 兼容 `/v1/chat/completions`（含流式）、`/v1/responses`（含流式）、
   Claude Messages 非流式文本映射，以及阿里云百炼 DashScope 原生非流式入口；
@@ -52,9 +52,9 @@ Client (OpenAI SDK / curl / Coding tool)
 │ → metering (usage → cost/price)                 │
 │ → usage_logs / billing                          │
 └─────────────────────────────────────────────────┘
-        │                         │
-        ▼                         ▼
-   DeepSeek                 智谱 GLM
+        │                    │                    │
+        ▼                    ▼                    ▼
+   DeepSeek             智谱 GLM          百炼 Token Plan
 ```
 
 ## 快速开始
@@ -113,8 +113,15 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 |---|---|---|---|---|---|---|
 | `mc-fast` | 日常问答、代码补全、轻量 Agent | chat / responses / messages / dashscope | 120 RPM / 200k TPM | ¥3/M | ¥12/M | DeepSeek `deepseek-chat`（主）/ GLM `glm-4-flash`（备） |
 | `mc-reason` | 复杂推理、数学、长任务 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥6/M | ¥24/M | DeepSeek `deepseek-reasoner` |
+| `mc-qwen4-max` | 复杂推理、编程开发、复杂智能体 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥15/M | ¥60/M | 百炼 `qwen4-max` |
+| `mc-qwen3.8-max` | 工程级项目、长程自主开发 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥10/M | ¥40/M | 百炼 `qwen3.8-max` |
+| `mc-qwen3.8-flash` | 日常问答、代码辅助、智能体协作 | chat / responses / messages / dashscope | 120 RPM / 200k TPM | ¥2/M | ¥8/M | 百炼 `qwen3.8-flash` |
+| `mc-glm-5.4` | 编程开发、长程复杂任务 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥8/M | ¥32/M | 百炼 `glm-5.4` |
+| `mc-deepseek-v4-pro` | 数学逻辑、复杂推理、专业代码 | chat / responses / messages / dashscope | 60 RPM / 120k TPM | ¥6/M | ¥24/M | 百炼 `deepseek-v4-pro` |
+| `mc-deepseek-v4.1-flash` | 长程智能体、并行工具调用、Computer Use | chat / responses / messages / dashscope | 120 RPM / 200k TPM | ¥1/M | ¥4/M | 百炼 `deepseek-v4.1-flash-1214` |
 
-价格是演示值，可在 [app/seed.py](app/seed.py) 调整。
+价格是演示值，可在 [app/seed.py](app/seed.py) 调整。百炼 6 个模型走 Token Plan
+订阅制，路由成本记为 0（与 GLM 路由同一记法）。
 
 `mc-fast` / `mc-reason` 是对外档位别名（mc = ModelCenter），不是上游厂商名；
 具体上游由 `model_routes` 决定，故障切换时可能变化。目录页和用量明细会显示
@@ -130,6 +137,7 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 | `REGISTRATION_CREDIT_MICROS` | 新注册用户的初始额度（微元）；生产建议设 0 | `1000000`（¥1） |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | DeepSeek 上游 | 空 / `https://api.deepseek.com` |
 | `GLM_API_KEY` / `GLM_BASE_URL` | 智谱 GLM 上游 | 空 / `https://open.bigmodel.cn/api/paas/v4` |
+| `BAILIAN_API_KEY` / `BAILIAN_BASE_URL` | 阿里云百炼 Token Plan 上游（OpenAI 兼容） | 空 / `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1` |
 | `UPSTREAM_TIMEOUT_SECONDS` | 上游超时秒数 | `60` |
 
 ## 关键设计
@@ -143,10 +151,10 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 
 ## 项目数据（实测）
 
-- 上游渠道：2 个（DeepSeek / GLM）
-- 对外模型：2 个（`mc-fast` / `mc-reason`）
+- 上游渠道：3 个（DeepSeek / GLM / 百炼 Token Plan）
+- 对外模型：8 个（`mc-fast` / `mc-reason` + 6 个百炼 `mc-*` 模型）
 - 下游协议：4 种（Chat Completions / Responses / Claude Messages / DashScope 原生）
-- 自动化测试：104 个
+- 自动化测试：121 个
 - 真实 DeepSeek 调用：7 输入 / 1 输出 token，成本 22 微元、售价 33 微元
 - 真实故障切换：停用 DeepSeek 后自动切到 GLM，8 / 3 token，成本 0、售价 60 微元
 - 真实 Responses：非流式 7/1 token；流式 8 个 SSE 事件，含 `response.completed`

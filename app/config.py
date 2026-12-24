@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     glm_api_key: str = ""
     glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
+    bailian_api_key: str = ""
+    bailian_base_url: str = (
+        "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+    )
     upstream_timeout_seconds: float = 60.0
     registration_credit_micros: int = 1_000_000
     cookie_secure: bool = False

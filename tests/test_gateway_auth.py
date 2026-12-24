@@ -14,8 +14,18 @@ def test_valid_key_lists_only_public_models(client, api_key_headers, db_session)
     assert r.status_code == 200
 
     names = [m["id"] for m in r.json()["data"]]
-    assert names == ["mc-fast", "mc-reason"]
+    assert names == [
+        "mc-fast",
+        "mc-reason",
+        "mc-qwen4-max",
+        "mc-qwen3.8-max",
+        "mc-qwen3.8-flash",
+        "mc-glm-5.4",
+        "mc-deepseek-v4-pro",
+        "mc-deepseek-v4.1-flash",
+    ]
     assert "deepseek-chat" not in names
+    assert "qwen4-max" not in names
 
 
 def test_revoked_key_returns_401(client, revoked_key_headers):

@@ -129,6 +129,7 @@ def resolve_upstream_key(env_name: str) -> str:
     return {
         "DEEPSEEK_API_KEY": settings.deepseek_api_key,
         "GLM_API_KEY": settings.glm_api_key,
+        "BAILIAN_API_KEY": settings.bailian_api_key,
     }.get(env_name, "")
 
 
